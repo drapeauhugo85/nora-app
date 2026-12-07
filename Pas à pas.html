@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi Citrullinémie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan : outil de suivi sobre, bandeau d'urgence en tête, onglets, cartes à bords nets. Teal profond + états sémantiques séparés. */
+:root{
+  --bg:#f3f6f5; --surface:#ffffff; --ink:#16282a; --muted:#52666a; --line:#d5e0de;
+  --accent:#176b66; --accent-ink:#ffffff; --soft:#e2f0ee;
+  --ok:#1f7a4a; --ok-bg:#e4f4ea; --warn:#8a5200; --warn-bg:#fff3dc; --crit:#b3261e; --crit-bg:#fdecea;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"Public Sans","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1b1c; --surface:#172627; --ink:#e6f0ef; --muted:#9db5b3; --line:#2a4042;
+  --accent:#5cc4bb; --accent-ink:#0b1a1a; --soft:#1d3436;
+  --ok:#6fd29a; --ok-bg:#16301f; --warn:#f0b559; --warn-bg:#352a14; --crit:#ff8a80; --crit-bg:#3a1f1d; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1b1c; --surface:#172627; --ink:#e6f0ef; --muted:#9db5b3; --line:#2a4042;
+  --accent:#5cc4bb; --accent-ink:#0b1a1a; --soft:#1d3436;
+  --ok:#6fd29a; --ok-bg:#16301f; --warn:#f0b559; --warn-bg:#352a14; --crit:#ff8a80; --crit-bg:#3a1f1d; color-scheme:dark;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0}
+h2{font-size:1.45rem}h3{font-size:1.1rem}
+p{margin:0}
+a{color:var(--accent)}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:.55rem .95rem;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.btn.small{padding:.3rem .6rem;font-size:.88rem}
+.btn.danger{background:transparent;color:var(--crit);border:1.5px solid var(--crit)}
+input[type=text],input[type=number],input[type=time],input[type=date],input[type=month],select,textarea{background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:.5rem .6rem;min-width:0;max-width:100%}
+textarea{width:100%;min-height:90px}
+label{font-weight:500;font-size:.92rem}
+.muted{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px}
+.chip{display:inline-block;background:var(--soft);color:var(--ink);border-radius:999px;padding:.1rem .65rem;font-size:.85rem;font-variant-numeric:tabular-nums}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.crit{background:var(--crit-bg);color:var(--crit)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px 0 8px}
+.top h1{font-size:clamp(1.7rem,5vw,2.4rem)}
+.top p{max-width:62ch;margin-top:6px}
+.urgence{margin:14px 0;border-left:6px solid var(--crit);background:var(--crit-bg);border-radius:8px;padding:14px 16px}
+.urgence strong{color:var(--crit)}
+.urgence ul{margin:6px 0 0;padding-left:1.1rem}
+.typebox{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:6px 0 4px}
+.typebox fieldset{border:0;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap}
+.typebox legend{font-weight:600;padding:0;margin-bottom:6px}
+.seg{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:block;border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:.45rem .8rem;font-weight:600}
+.seg input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.typenote{font-size:.93rem}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:10px}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:.8rem .9rem;font-weight:600;cursor:pointer;color:var(--muted);white-space:nowrap}
+nav.tabs button[aria-current=true]{color:var(--accent);border-bottom-color:var(--accent)}
+main{padding:20px 0 40px}
+.panel{display:grid;gap:16px}
+.banner{border-radius:10px;padding:12px 14px;background:var(--warn-bg);color:var(--warn);border:1.5px solid var(--warn);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:600}
+.dose{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.dose:first-child{border-top:0}
+.dose .t{font-variant-numeric:tabular-nums;font-weight:600;min-width:3.4rem}
+.dose .n{flex:1 1 160px;min-width:0}
+.days{display:flex;gap:10px;flex-wrap:wrap}
+.days label{display:flex;gap:4px;align-items:center;font-weight:400}
+.med h3{margin-bottom:4px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.timeinputs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meter{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
+.meter>div{height:100%;background:var(--accent);border-radius:99px}
+.meter.over>div{background:var(--warn)}
+.meals{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.item{display:grid;grid-template-columns:1fr 84px 58px 32px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:.95rem}
+.item .nm{min-width:0;overflow-wrap:anywhere}
+.item .p{text-align:right;font-variant-numeric:tabular-nums}
+.item input{width:100%;padding:.3rem .4rem}
+.xbtn{background:none;border:0;color:var(--muted);font-size:1.2rem;cursor:pointer;border-radius:6px;line-height:1}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.addrow .fn{flex:1 1 200px}
+.addrow .gi{width:80px}
+.addrow .pi{width:118px}
+.splitgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.big{font-family:var(--display);font-size:1.8rem;font-variant-numeric:tabular-nums}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button{border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:.35rem .8rem;font-weight:600;cursor:pointer}
+.pills button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.menuitem{display:flex;justify-content:space-between;gap:10px;font-size:.95rem;padding:3px 0}
+.menuitem span:last-child{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.mealhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.idea{border-top:1px solid var(--line);padding:10px 0}
+.idea:first-of-type{border-top:0}
+details summary{cursor:pointer;font-weight:600}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:8px;max-width:90vw;z-index:20;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+footer{border-top:1px solid var(--line);padding:18px 0 40px;font-size:.88rem}
+@media (max-width:480px){.item{grid-template-columns:1fr 70px 52px 28px}}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <h1>Suivi Citrullinémie</h1>
+      <strong id="patName" style="font-family:var(--display);font-size:1.15rem;color:var(--accent);text-align:right;margin-left:auto"></strong>
+    </div>
+    <p class="muted">Rappels de médicaments reliés à Google Agenda, agenda PDF des prises, calculateur de protéines par repas et menus adaptés. Gratuit, sans compte : vos données restent dans votre navigateur.</p>
+
+    <div class="urgence" role="note">
+      <strong>Urgence : appelez le 15 (SAMU) ou le 112.</strong>
+      <ul>
+        <li>Signes possibles de hausse de l'ammoniémie : vomissements, refus de manger, somnolence ou irritabilité inhabituelles, confusion, démarche instable, respiration rapide, convulsions.</li>
+        <li>Fièvre, gastro-entérite, jeûne ou chirurgie : suivez le protocole d'urgence remis par votre centre de référence.</li>
+        <li>Ce site est une aide de suivi. Il ne remplace ni votre équipe métabolique ni votre diététicien(ne). Les quotas et les doses sont ceux de votre ordonnance.</li>
+      </ul>
+    </div>
+
+    <div class="typebox">
+      <fieldset>
+        <legend>Votre type (à confirmer avec votre équipe)</legend>
+        <label class="seg"><input type="radio" name="type" value="1" id="type1"><span>Type I (déficit en ASS1)</span></label>
+        <label class="seg"><input type="radio" name="type" value="2" id="type2"><span>Type II (déficit en citrine)</span></label>
+      </fieldset>
+    </div>
+    <p class="typenote muted" id="typenote"></p>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Sections">
+  <div class="wrap" id="tabbar">
+    <button type="button" data-tab="medicaments">Médicaments</button>
+    <button type="button" data-tab="proteines">Calculateur de protéines</button>
+    <button type="button" data-tab="menus">Menus</button>
+    <button type="button" data-tab="suivi">Suivi du jour</button>
+    <button type="button" data-tab="urgence">Urgence et rapports</button>
+    <button type="button" data-tab="infos">Repères et sauvegarde</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- MÉDICAMENTS -->
+  <section class="panel" id="p-medicaments" hidden>
+    <div id="dueBanner"></div>
+    <div class="card">
+      <h2>Aujourd'hui</h2>
+      <p class="muted" id="todayDate" style="margin-bottom:8px"></p>
+      <div id="today"></div>
+    </div>
+
+    <div class="card" id="medForm">
+      <h2 id="medFormTitle">Ajouter un médicament</h2>
+      <p class="muted" style="margin:4px 0 12px">Recopiez le nom, la dose et les horaires exactement comme sur votre ordonnance. Chaque traitement reste enregistré sur cet appareil jusqu'à ce que vous le supprimiez.</p>
+      <div class="row">
+        <div class="field"><label for="medName">Nom</label><input type="text" id="medName" list="medList" placeholder="Nom du traitement" autocomplete="off"></div>
+        <div class="field"><label for="medDose">Dose</label><input type="text" id="medDose" placeholder="Dose prescrite"></div>
+        <div class="field" style="flex:1 1 220px"><label for="medNote">Consigne (facultatif)</label><input type="text" id="medNote" placeholder="Ex. à prendre pendant le repas"></div>
+      </div>
+      <datalist id="medList">
+        <option value="Phénylbutyrate de sodium">
+        <option value="Glycérol phénylbutyrate">
+        <option value="Arginine">
+        <option value="Benzoate de sodium">
+        <option value="Autre traitement prescrit">
+      </datalist>
+      <div style="margin-top:12px">
+        <label>Heures de prise</label>
+        <div class="timeinputs" id="timeInputs"></div>
+      </div>
+      <div style="margin-top:12px">
+        <label>Jours</label>
+        <div class="days" id="dayBoxes"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="medStock">Stock (prises restantes)</label><input type="number" id="medStock" min="0" step="1" placeholder="facultatif"></div>
+        <div class="field"><label for="medStart">À partir du</label><input type="date" id="medStart"></div>
+        <button class="btn" type="button" id="addMed">Ajouter</button>
+        <button class="btn ghost" type="button" id="cancelEdit" hidden>Annuler la modification</button>
+      </div>
+      <p id="medErr" class="muted" role="alert" style="color:var(--crit);margin-top:8px"></p>
+    </div>
+
+    <h2 id="medsTitle" hidden>Mes traitements</h2>
+    <div id="medList2" class="grid"></div>
+
+    <div class="card" id="exportCard" hidden>
+      <h2>Exporter mes prises</h2>
+      <div class="grid" style="margin-top:12px">
+        <div>
+          <h3>Agenda PDF avec dates et heures</h3>
+          <p class="muted" style="margin:4px 0 10px">Un tableau par mois, une ligne par jour, une case à cocher par prise, à imprimer ou à garder sur téléphone.</p>
+          <div class="row">
+            <div class="field"><label for="pdfPatient">Nom (facultatif)</label><input type="text" id="pdfPatient" placeholder="Nom du patient"></div>
+            <div class="field"><label for="pdfMonth">Premier mois</label><input type="month" id="pdfMonth"></div>
+            <div class="field"><label for="pdfN">Durée</label>
+              <select id="pdfN"><option value="1">1 mois</option><option value="2">2 mois</option><option value="3" selected>3 mois</option><option value="6">6 mois</option><option value="12">12 mois</option></select></div>
+            <button class="btn" type="button" id="dlPdf">Télécharger le PDF</button>
+          </div>
+        </div>
+        <div>
+          <h3>Fichier agenda (.ics) avec alarmes</h3>
+          <p class="muted" style="margin:4px 0 10px">Contient toutes les prises, répétées chaque semaine ou chaque jour. S'importe dans Google Agenda (Paramètres, Importer et exporter), Apple Agenda ou Outlook.</p>
+          <div class="row">
+            <div class="field"><label for="alarmMin">Alarme avant la prise</label>
+              <select id="alarmMin"><option value="0">À l'heure</option><option value="5">5 min avant</option><option value="10">10 min avant</option><option value="15">15 min avant</option><option value="30">30 min avant</option></select></div>
+            <button class="btn" type="button" id="dlIcs">Télécharger le .ics</button>
+            <button class="btn ghost" type="button" id="cpIcs">Copier le contenu .ics</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="muted" style="font-size:.9rem">Chaque bouton « Google Agenda » ouvre un événement déjà rempli et répété : il reste à cliquer sur Enregistrer. Google applique alors vos notifications par défaut ; ouvrez l'événement pour y ajouter un rappel supplémentaire, ou importez le fichier .ics qui embarque l'alarme. Cette page n'est pas connectée à votre compte Google et n'y a aucun accès. Elle ne peut pas vous prévenir quand l'onglet est fermé : l'agenda est le rappel fiable.</p>
+  </section>
+
+  <!-- PROTÉINES -->
+  <section class="panel" id="p-proteines" hidden>
+    <div id="proteinRoot" class="grid"></div>
+  </section>
+
+  <!-- MENUS -->
+  <section class="panel" id="p-menus" hidden>
+    <div id="menusRoot" class="grid"></div>
+  </section>
+
+  <!-- SUIVI -->
+  <section class="panel" id="p-suivi" hidden>
+    <div id="suiviRoot" class="grid"></div>
+  </section>
+
+  <!-- URGENCE -->
+  <section class="panel" id="p-urgence" hidden>
+    <div id="urgRoot" class="grid"></div>
+  </section>
+
+  <!-- INFOS -->
+  <section class="panel" id="p-infos" hidden>
+    <div class="card">
+      <h2>Repères</h2>
+      <div class="grid" style="margin-top:10px">
+        <p>La citrullinémie est une maladie héréditaire du cycle de l'urée. Le corps élimine mal l'azote issu des protéines, et l'ammoniaque peut alors monter dans le sang.</p>
+        <p><strong>Type I (déficit en ASS1).</strong> La prise en charge repose en général sur un apport limité en protéines naturelles, fixé par l'équipe selon l'âge, le poids et les analyses, sur des médicaments qui aident à éliminer l'azote, et sur une supplémentation en arginine. Éviter le jeûne et les périodes de stress métabolique fait partie du suivi.</p>
+        <p><strong>Type II (déficit en citrine).</strong> L'approche est différente : l'alimentation est souvent plus riche en protéines et en lipides, et limitée en glucides. Appliquer un régime pauvre en protéines de type I peut ne pas convenir. Suivez uniquement les consignes de votre équipe.</p>
+        <p><strong>Médicaments à signaler.</strong> Dites à tout soignant ou pharmacien que vous avez un trouble du cycle de l'urée avant toute nouvelle prescription. Certains médicaments, comme le valproate, sont connus pour pouvoir déclencher une hausse de l'ammoniaque.</p>
+        <p><strong>Étiquettes.</strong> Les valeurs de protéines de ce site sont des moyennes indicatives pour des aliments cuits ou prêts à consommer. Pour les produits préparés et les produits hypoprotidiques, l'étiquette fait foi.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Sauvegarder ou changer d'appareil</h3>
+      <p class="muted" style="margin:6px 0 10px">Vos traitements, aliments, menus et repas sont enregistrés dans ce navigateur. Pour les retrouver sur un autre appareil, copiez la sauvegarde puis collez-la là-bas.</p>
+      <div class="links" style="margin-top:0"><button class="btn small" type="button" id="bkCopy">Copier ma sauvegarde</button></div>
+      <div class="field" style="margin-top:12px"><label for="bkText">Restaurer une sauvegarde (collez-la ici)</label><textarea id="bkText" placeholder="Collez le texte de la sauvegarde"></textarea></div>
+      <div class="links"><button class="btn ghost small" type="button" id="bkRestore">Restaurer</button></div>
+      <p id="bkMsg" class="muted" style="margin-top:8px" role="status"></p>
+    </div>
+    <div class="card">
+      <h3>Pour aller plus loin</h3>
+      <ul style="margin:8px 0 0;padding-left:1.1rem">
+        <li><a href="https://www.orpha.net" target="_blank" rel="noopener">Orphanet</a> : fiches maladies rares et annuaire des centres experts</li>
+        <li><a href="https://www.filiere-g2m.fr" target="_blank" rel="noopener">Filière G2M</a> : maladies héréditaires du métabolisme en France</li>
+        <li><a href="https://nucdf.org" target="_blank" rel="noopener">NUCDF</a> : fondation américaine sur les maladies du cycle de l'urée (en anglais)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Effacer mes données</h3>
+      <p class="muted" style="margin:6px 0 10px">Supprime tout ce qui est enregistré dans ce navigateur. Faites d'abord une sauvegarde si besoin.</p>
+      <button class="btn danger small" type="button" id="resetAll">Effacer toutes mes données</button>
+      <p id="resetMsg" class="muted" style="margin-top:8px"></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap muted">Outil d'information, sans valeur de prescription. En cas de doute sur une dose, un repas ou un symptôme, contactez votre équipe métabolique.</div>
+</footer>
+
+<datalist id="foodList"></datalist>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ---------- utilitaires ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+function h(tag, props){
+  const el = document.createElement(tag);
+  if (props) for (const k of Object.keys(props)){
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.slice(0,2) === "on") el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, "");
+    else el.setAttribute(k, v);
+  }
+  for (let i = 2; i < arguments.length; i++){
+    const kids = [].concat(arguments[i]);
+    for (const c of kids){
+      if (c == null || c === false) continue;
+      el.append(c.nodeType ? c : String(c));
+    }
+  }
+  return el;
+}
+const pad = n => String(n).padStart(2, "0");
+const fmt = (n, d) => Number(n).toLocaleString("fr-FR", {maximumFractionDigits: d == null ? 1 : d});
+const dateKey = d => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+const dayIdx = d => (d.getDay() + 6) % 7; // lundi = 0
+const DAYNAMES = ["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
+const BYDAY = ["MO","TU","WE","TH","FR","SA","SU"];
+const MONTHS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const toMin = t => { const p = t.split(":"); return +p[0]*60 + +p[1]; };
+let toastTimer;
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
+}
+
+/* ---------- état ---------- */
+const KEY = "suivi-citrullinemie-v1";
+const MEALS = [
+  {key:"pdj", label:"Petit-déjeuner"},
+  {key:"dej", label:"Déjeuner"},
+  {key:"gou", label:"Goûter"},
+  {key:"din", label:"Dîner"}
+];
+function defaults(){
+  return {type:"1", allowance:30, allowanceCustom:false, split:[25,30,15,30],
+    meds:[], taken:{}, meals:{pdj:[],dej:[],gou:[],din:[]}, customFoods:[],
+    myMenus:[], myMeals:{pdj:[],dej:[],gou:[],din:[]}, patient:"Nora Gouby", alarmMin:10,
+    history:{}, mealsDate:"", water:{}, eaa:{}, eaaTarget:0, kcalMin:0, waterMin:1500, log:{}, labs:[], sick:false,
+    emergency:{identity:"Nora Gouby", contacts:"", plan:""}};
+}
+function normalize(s){
+  const d = defaults();
+  s = Object.assign(d, s && typeof s === "object" ? s : {});
+  ["meals","myMeals"].forEach(k => {
+    if (!s[k] || typeof s[k] !== "object") s[k] = {};
+    MEALS.forEach(m => { if (!Array.isArray(s[k][m.key])) s[k][m.key] = []; });
+  });
+  if (!Array.isArray(s.split) || s.split.length !== 4) s.split = [25,30,15,30];
+  ["meds","customFoods","myMenus"].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  if (!s.taken || typeof s.taken !== "object") s.taken = {};
+  ["history","water","eaa","log"].forEach(k => { if (!s[k] || typeof s[k] !== "object") s[k] = {}; });
+  if (!Array.isArray(s.labs)) s.labs = [];
+  if (!s.emergency || typeof s.emergency !== "object") s.emergency = {identity:"", contacts:"", plan:""};
+  s.type = s.type === "2" ? "2" : "1";
+  if (!s.patient) s.patient = "Nora Gouby";
+  if (!s.emergency.identity) s.emergency.identity = "Nora Gouby";
+  return s;
+}
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); }catch(e){}
+  return normalize(null);
+}
+let state = load();
+function save(){ try{ checkRollover(); snapshotToday(); localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+/* ---------- base d'aliments (g de protéines pour 100 g, moyennes indicatives) ---------- */
+const FOODS = [
+ // [id, nom, protéines/100 g, catégorie]
+ ["pdt","Pommes de terre vapeur",2.0,"Féculents et pain"],
+ ["puree","Purée de pommes de terre (lait, beurre)",2.0,"Féculents et pain"],
+ ["frites","Frites au four",3.5,"Féculents et pain"],
+ ["patatedouce","Patate douce cuite",1.6,"Féculents et pain"],
+ ["manioc","Manioc cuit",1.4,"Féculents et pain"],
+ ["riz","Riz blanc cuit",2.7,"Féculents et pain"],
+ ["rizcomplet","Riz complet cuit",2.6,"Féculents et pain"],
+ ["rizhypo","Riz hypoprotidique cuit (indicatif)",0.4,"Féculents et pain"],
+ ["pates","Pâtes classiques cuites",5.0,"Féculents et pain"],
+ ["patehypo","Pâtes hypoprotidiques cuites (indicatif)",0.6,"Féculents et pain"],
+ ["semoule","Semoule cuite",3.6,"Féculents et pain"],
+ ["boulgour","Boulgour cuit",3.1,"Féculents et pain"],
+ ["quinoa","Quinoa cuit",4.4,"Féculents et pain"],
+ ["polenta","Polenta cuite",1.0,"Féculents et pain"],
+ ["gnocchi","Gnocchi cuits",3.6,"Féculents et pain"],
+ ["tapioca","Perles du Japon cuites",0.2,"Féculents et pain"],
+ ["fecule","Fécule (crue)",0.3,"Féculents et pain"],
+ ["painhypo","Pain hypoprotidique (indicatif)",1.0,"Féculents et pain"],
+ ["baguette","Pain blanc (baguette)",8.5,"Féculents et pain"],
+ ["paincomplet","Pain complet",9.0,"Féculents et pain"],
+ ["paindemie","Pain de mie",8.0,"Féculents et pain"],
+ ["biscotte","Biscottes",11,"Féculents et pain"],
+ ["flocons","Flocons d'avoine",13,"Féculents et pain"],
+ ["cornflakes","Corn flakes",7.0,"Féculents et pain"],
+ ["biscuitshypo","Biscuits hypoprotidiques (indicatif)",1.5,"Féculents et pain"],
+ ["carotte","Carottes cuites",0.6,"Légumes"],
+ ["carotter","Carottes râpées",0.9,"Légumes"],
+ ["courgette","Courgettes cuites",1.1,"Légumes"],
+ ["hv","Haricots verts cuits",1.9,"Légumes"],
+ ["tomate","Tomate",0.9,"Légumes"],
+ ["concombre","Concombre",0.7,"Légumes"],
+ ["salade","Salade verte",1.3,"Légumes"],
+ ["chouf","Chou-fleur cuit",1.8,"Légumes"],
+ ["brocoli","Brocoli cuit",2.9,"Légumes"],
+ ["chouv","Chou vert cuit",1.7,"Légumes"],
+ ["chour","Chou rouge cru",1.4,"Légumes"],
+ ["epinard","Épinards cuits",2.9,"Légumes"],
+ ["petitspois","Petits pois cuits",5.4,"Légumes"],
+ ["mais","Maïs en grains",3.2,"Légumes"],
+ ["champi","Champignons cuits",2.2,"Légumes"],
+ ["poireau","Poireaux cuits",1.3,"Légumes"],
+ ["ratatouille","Ratatouille",1.1,"Légumes"],
+ ["aubergine","Aubergine cuite",1.0,"Légumes"],
+ ["betterave","Betterave cuite",1.7,"Légumes"],
+ ["poivron","Poivron",1.0,"Légumes"],
+ ["asperge","Asperges cuites",2.4,"Légumes"],
+ ["celeri","Céleri-rave cuit",1.2,"Légumes"],
+ ["endive","Endive",1.0,"Légumes"],
+ ["fenouil","Fenouil cuit",1.1,"Légumes"],
+ ["navet","Navet cuit",0.8,"Légumes"],
+ ["radis","Radis",0.7,"Légumes"],
+ ["courge","Courge ou potiron cuit",0.9,"Légumes"],
+ ["oignon","Oignon cuit",1.2,"Légumes"],
+ ["artichaut","Artichaut cuit",2.7,"Légumes"],
+ ["avocat","Avocat",1.9,"Légumes"],
+ ["olives","Olives",1.0,"Légumes"],
+ ["soupe","Soupe de légumes maison",0.9,"Légumes"],
+ ["pomme","Pomme",0.3,"Fruits"],
+ ["poire","Poire",0.4,"Fruits"],
+ ["banane","Banane",1.2,"Fruits"],
+ ["orange","Orange",0.9,"Fruits"],
+ ["clementine","Clémentine ou mandarine",0.8,"Fruits"],
+ ["fraise","Fraises",0.7,"Fruits"],
+ ["framboise","Framboises",1.2,"Fruits"],
+ ["myrtille","Myrtilles",0.7,"Fruits"],
+ ["raisin","Raisin",0.7,"Fruits"],
+ ["peche","Pêche",0.9,"Fruits"],
+ ["abricot","Abricot",0.9,"Fruits"],
+ ["cerise","Cerises",0.9,"Fruits"],
+ ["kiwi","Kiwi",1.1,"Fruits"],
+ ["mangue","Mangue",0.7,"Fruits"],
+ ["melon","Melon",0.8,"Fruits"],
+ ["pasteque","Pastèque",0.6,"Fruits"],
+ ["prune","Prune",0.7,"Fruits"],
+ ["pamplemousse","Pamplemousse",0.7,"Fruits"],
+ ["ananas","Ananas",0.5,"Fruits"],
+ ["compote","Compote de pomme sucrée",0.3,"Fruits"],
+ ["fruitssirop","Fruits au sirop",0.5,"Fruits"],
+ ["pruneau","Pruneaux secs",2.2,"Fruits"],
+ ["raisinsec","Raisins secs",3.1,"Fruits"],
+ ["dattes","Dattes",2.5,"Fruits"],
+ ["amandes","Amandes",21,"Fruits"],
+ ["noix","Noix",15,"Fruits"],
+ ["cacahuetes","Cacahuètes",25,"Fruits"],
+ ["eau","Eau",0,"Boissons"],
+ ["sirop","Sirop dilué",0,"Boissons"],
+ ["limonade","Limonade ou soda",0,"Boissons"],
+ ["the","Thé ou tisane sucré(e)",0,"Boissons"],
+ ["jus","Jus de pomme",0.1,"Boissons"],
+ ["jusorange","Jus d'orange",0.7,"Boissons"],
+ ["jusraisin","Jus de raisin",0.4,"Boissons"],
+ ["boissonriz","Boisson de riz",0.2,"Boissons"],
+ ["boissonavoine","Boisson d'avoine",0.4,"Boissons"],
+ ["boissonamande","Boisson d'amande",0.5,"Boissons"],
+ ["boissonsoja","Boisson de soja",3.3,"Boissons"],
+ ["beurre","Beurre",0.7,"Matières grasses et sucres"],
+ ["margarine","Margarine",0.1,"Matières grasses et sucres"],
+ ["huile","Huile",0,"Matières grasses et sucres"],
+ ["mayo","Mayonnaise",1.5,"Matières grasses et sucres"],
+ ["vinaigrette","Vinaigrette",0.3,"Matières grasses et sucres"],
+ ["creme","Crème fraîche",2.2,"Matières grasses et sucres"],
+ ["sucre","Sucre",0,"Matières grasses et sucres"],
+ ["confiture","Confiture",0.4,"Matières grasses et sucres"],
+ ["miel","Miel",0.4,"Matières grasses et sucres"],
+ ["pateatartiner","Pâte à tartiner chocolat-noisette",6.0,"Matières grasses et sucres"],
+ ["chocolat","Chocolat noir",6.0,"Matières grasses et sucres"],
+ ["chocolatlait","Chocolat au lait",7.0,"Matières grasses et sucres"],
+ ["sorbet","Sorbet",0.5,"Desserts et viennoiseries"],
+ ["glace","Glace à la vanille",3.5,"Desserts et viennoiseries"],
+ ["rizaulait","Riz au lait",3.0,"Desserts et viennoiseries"],
+ ["cremedessert","Crème dessert",3.2,"Desserts et viennoiseries"],
+ ["flan","Flan",3.5,"Desserts et viennoiseries"],
+ ["crepe","Crêpe nature",6.0,"Desserts et viennoiseries"],
+ ["madeleine","Madeleine",6.3,"Desserts et viennoiseries"],
+ ["brioche","Brioche",8.0,"Desserts et viennoiseries"],
+ ["croissant","Croissant",8.0,"Desserts et viennoiseries"],
+ ["biscuits","Biscuits secs",7.0,"Desserts et viennoiseries"],
+ ["poulet","Poulet cuit (blanc)",27,"Viandes, poissons, œufs"],
+ ["dinde","Dinde cuite",29,"Viandes, poissons, œufs"],
+ ["boeuf","Bœuf haché cuit",26,"Viandes, poissons, œufs"],
+ ["porc","Rôti de porc",27,"Viandes, poissons, œufs"],
+ ["veau","Veau rôti",28,"Viandes, poissons, œufs"],
+ ["jambon","Jambon blanc",20,"Viandes, poissons, œufs"],
+ ["jambonsec","Jambon cru",26,"Viandes, poissons, œufs"],
+ ["saucisse","Saucisse cuite",14,"Viandes, poissons, œufs"],
+ ["poissonb","Poisson blanc cuit",22,"Viandes, poissons, œufs"],
+ ["saumon","Saumon cuit",24,"Viandes, poissons, œufs"],
+ ["thon","Thon au naturel",25,"Viandes, poissons, œufs"],
+ ["sardine","Sardines",25,"Viandes, poissons, œufs"],
+ ["crevettes","Crevettes cuites",24,"Viandes, poissons, œufs"],
+ ["surimi","Surimi",8.5,"Viandes, poissons, œufs"],
+ ["oeuf","Œuf entier",12.5,"Viandes, poissons, œufs"],
+ ["blancoeuf","Blanc d'œuf",10.8,"Viandes, poissons, œufs"],
+ ["tofu","Tofu nature",12,"Viandes, poissons, œufs"],
+ ["lait","Lait demi-écrémé",3.3,"Produits laitiers"],
+ ["laitentier","Lait entier",3.2,"Produits laitiers"],
+ ["yaourt","Yaourt nature",4.0,"Produits laitiers"],
+ ["yaourtfruit","Yaourt aux fruits",3.5,"Produits laitiers"],
+ ["fbl","Fromage blanc",7.5,"Produits laitiers"],
+ ["petitsuisse","Petit-suisse",7.0,"Produits laitiers"],
+ ["emmental","Emmental",28,"Produits laitiers"],
+ ["camembert","Camembert",20,"Produits laitiers"],
+ ["mozzarella","Mozzarella",18,"Produits laitiers"],
+ ["parmesan","Parmesan",36,"Produits laitiers"],
+ ["fromagefondu","Fromage fondu en portion",9,"Produits laitiers"],
+ ["lentilles","Lentilles cuites",8.0,"Légumineuses"],
+ ["poischiche","Pois chiches cuits",7.5,"Légumineuses"],
+ ["harirouge","Haricots rouges cuits",7.5,"Légumineuses"],
+ ["haricotblanc","Haricots blancs cuits",7.0,"Légumineuses"],
+ ["houmous","Houmous",7.0,"Légumineuses"],
+ ["chips","Chips",6.5,"Plats et produits préparés"],
+ ["pizza","Pizza margherita",10.5,"Plats et produits préparés"],
+ ["quiche","Quiche lorraine",11,"Plats et produits préparés"],
+ ["croque","Croque-monsieur",12,"Plats et produits préparés"],
+ ["nuggets","Nuggets de poulet",14,"Plats et produits préparés"],
+ ["ravioli","Raviolis en boîte",4.0,"Plats et produits préparés"],
+ ["ketchup","Ketchup",1.2,"Plats et produits préparés"],
+ ["crackers","Crackers salés",9.0,"Plats et produits préparés"]
+];
+const FOOD = {};
+for (const f of FOODS) FOOD[f[0]] = {id:f[0], name:f[1], p100:f[2], cat:f[3]};
+const exp = list => list.map(e => ({name:FOOD[e[0]].name, p100:FOOD[e[0]].p100, g:e[1]}));
+const itemP = it => it.p100 * it.g / 100;
+const itemsTotal = items => items.reduce((s, it) => s + itemP(it), 0);
+
+/* kcal indicatives pour 100 g (ordre de grandeur, à vérifier avec votre diététicien) */
+const KCAL_ID = {pdt:80,puree:100,frites:180,patatedouce:86,manioc:160,riz:130,rizcomplet:120,rizhypo:60,pates:150,patehypo:60,semoule:115,boulgour:85,quinoa:120,polenta:70,gnocchi:130,tapioca:90,fecule:340,painhypo:250,baguette:270,paincomplet:240,paindemie:290,biscotte:400,flocons:370,cornflakes:375,biscuitshypo:430,crepe:200,
+carotte:35,carotter:40,courgette:17,hv:30,tomate:18,concombre:15,salade:15,chouf:25,brocoli:30,chouv:25,chour:30,epinard:23,petitspois:80,mais:90,champi:25,poireau:30,ratatouille:45,aubergine:25,betterave:45,poivron:25,asperge:20,celeri:40,endive:20,fenouil:30,navet:25,radis:15,courge:25,oignon:40,artichaut:50,avocat:160,olives:130,soupe:30,
+pomme:52,poire:57,banane:89,orange:47,clementine:45,fraise:32,framboise:52,myrtille:57,raisin:70,peche:40,abricot:48,cerise:63,kiwi:60,mangue:60,melon:34,pasteque:30,prune:46,pamplemousse:40,ananas:50,compote:70,fruitssirop:60,pruneau:240,raisinsec:300,dattes:280,amandes:600,noix:650,cacahuetes:570,
+eau:0,sirop:50,limonade:40,the:20,jus:45,jusorange:45,jusraisin:60,boissonriz:47,boissonavoine:45,boissonamande:25,boissonsoja:40,
+beurre:740,margarine:720,huile:900,mayo:680,vinaigrette:400,creme:200,sucre:400,confiture:250,miel:310,pateatartiner:540,chocolat:550,chocolatlait:540,
+sorbet:130,glace:200,rizaulait:110,cremedessert:120,flan:110,madeleine:400,brioche:350,croissant:400,biscuits:450,
+poulet:165,dinde:150,boeuf:250,porc:240,veau:180,jambon:110,jambonsec:250,saucisse:300,poissonb:100,saumon:200,thon:130,sardine:200,crevettes:100,surimi:90,oeuf:150,blancoeuf:50,tofu:140,
+lait:46,laitentier:65,yaourt:60,yaourtfruit:90,fbl:80,petitsuisse:110,emmental:380,camembert:300,mozzarella:280,parmesan:400,fromagefondu:250,
+lentilles:115,poischiche:160,harirouge:125,haricotblanc:120,houmous:230,chips:530,pizza:260,quiche:340,croque:300,nuggets:260,ravioli:150,ketchup:110,crackers:430};
+const KCAL_BY_NAME = {};
+FOODS.forEach(f => { if (KCAL_ID[f[0]] != null) KCAL_BY_NAME[f[1]] = KCAL_ID[f[0]]; });
+function kcalOf(it){
+  if (KCAL_BY_NAME[it.name] != null) return KCAL_BY_NAME[it.name];
+  const c = state.customFoods.find(x => x.name === it.name);
+  return c && c.kcal ? c.kcal : 0;
+}
+function dayKcal(){ return MEALS.reduce((s, m) => s + state.meals[m.key].reduce((a, it) => a + kcalOf(it) * it.g / 100, 0), 0); }
+/* repas et historique : les repas repartent à zéro chaque jour, l'historique est gardé */
+function checkRollover(){
+  const t = dateKey(new Date());
+  if (state.mealsDate && state.mealsDate !== t) state.meals = {pdj:[], dej:[], gou:[], din:[]};
+  state.mealsDate = t;
+}
+function snapshotToday(){
+  const k = dateKey(new Date());
+  state.history[k] = {p: dayTotal(), k: dayKcal(), e: state.eaa[k] || 0, w: state.water[k] || 0};
+  const keys = Object.keys(state.history).sort();
+  while (keys.length > 400) delete state.history[keys.shift()];
+}
+
+/* ---------- idées de repas (quantités en g) ---------- */
+const IDEAS_SRC = {
+ pdj:[
+  ["Tartines beurre-confiture et jus",[["painhypo",50],["beurre",10],["confiture",25],["jus",150]]],
+  ["Pain, compote et boisson de riz",[["painhypo",40],["compote",120],["boissonriz",150],["miel",10]]],
+  ["Corn flakes au lait",[["cornflakes",30],["lait",100],["sucre",5],["orange",100]]],
+  ["Banane, yaourt et pain",[["banane",100],["yaourt",60],["miel",10],["painhypo",30]]],
+  ["Crêpe sucrée",[["crepe",60],["confiture",15],["jus",150]]],
+  ["Fruit frais et tartine",[["orange",150],["painhypo",40],["beurre",8],["confiture",20]]],
+  ["Riz au lait et compote",[["rizaulait",150],["compote",60],["jus",100]]],
+  ["Tartine miel et pêche",[["painhypo",40],["beurre",10],["miel",15],["peche",100],["boissonriz",100]]]
+ ],
+ dej:[
+  ["Pâtes hypoprotidiques, tomate et bœuf",[["patehypo",150],["tomate",100],["huile",5],["boeuf",15],["pomme",120]]],
+  ["Riz, poulet et carottes",[["riz",120],["carotte",100],["poulet",20],["huile",5],["raisin",100]]],
+  ["Pommes de terre, jambon et haricots verts",[["pdt",150],["hv",120],["jambon",20],["beurre",5],["fraise",100]]],
+  ["Purée, poisson et courgettes",[["puree",150],["courgette",120],["poissonb",30],["huile",5],["poire",100]]],
+  ["Semoule, ratatouille et fromage",[["semoule",100],["ratatouille",150],["emmental",8],["huile",3],["peche",120]]],
+  ["Gratin de courgettes au riz",[["riz",100],["courgette",150],["creme",20],["emmental",8],["compote",100]]],
+  ["Salade composée au thon",[["salade",60],["tomate",80],["patehypo",100],["mais",40],["thon",20],["huile",8],["banane",100]]],
+  ["Omelette et pommes de terre",[["oeuf",30],["pdt",150],["salade",50],["huile",5],["pomme",120]]],
+  ["Soupe de légumes et tartines",[["soupe",250],["painhypo",50],["beurre",8],["fbl",30],["poire",100]]],
+  ["Frites au four et dinde",[["frites",120],["dinde",20],["salade",50],["huile",5],["ananas",100]]]
+ ],
+ gou:[
+  ["Compote et biscuits hypoprotidiques",[["compote",100],["biscuitshypo",30]]],
+  ["Pomme",[["pomme",150]]],
+  ["Tapioca sucré",[["tapioca",100],["sucre",10]]],
+  ["Banane au miel",[["banane",100],["miel",10]]],
+  ["Smoothie fraise-banane",[["fraise",100],["banane",80],["boissonriz",150]]],
+  ["Sorbet et biscuit",[["sorbet",100],["biscuitshypo",20]]],
+  ["Salade de fruits",[["melon",100],["peche",80],["fraise",60],["sucre",5]]],
+  ["Tartine de confiture",[["painhypo",40],["beurre",8],["confiture",20],["jus",120]]]
+ ],
+ din:[
+  ["Poulet, pommes de terre et haricots verts",[["poulet",25],["pdt",150],["hv",120],["beurre",5],["poire",100]]],
+  ["Pâtes hypoprotidiques aux poireaux",[["patehypo",150],["poireau",120],["creme",20],["poissonb",25],["compote",100]]],
+  ["Riz, légumes sautés et bœuf",[["riz",120],["courgette",80],["poivron",60],["boeuf",20],["huile",5],["ananas",100]]],
+  ["Saumon, riz hypoprotidique et brocoli",[["saumon",20],["rizhypo",120],["brocoli",100],["huile",5],["pomme",120]]],
+  ["Semoule, carottes et jambon",[["semoule",100],["carotte",120],["jambon",20],["beurre",5],["fraise",100]]],
+  ["Gratin de chou-fleur et pommes de terre",[["chouf",150],["pdt",120],["creme",20],["emmental",8],["pomme",100]]],
+  ["Soupe, pain et fromage blanc",[["soupe",250],["painhypo",50],["beurre",5],["fbl",30],["peche",100]]],
+  ["Ratatouille, riz hypoprotidique et œuf",[["ratatouille",200],["rizhypo",120],["oeuf",25],["huile",5],["fraise",100]]],
+  ["Purée de patate douce et dinde",[["patatedouce",150],["dinde",20],["epinard",80],["beurre",5],["compote",100]]]
+ ]
+};
+const IDEAS = {};
+MEALS.forEach(m => { IDEAS[m.key] = IDEAS_SRC[m.key].map(i => ({nom:i[0], items:exp(i[1])})); });
+
+/* ---------- journées complètes proposées ---------- */
+const DAYS_SRC = [
+ {nom:"Jour 1", repas:{
+   pdj:[["painhypo",40],["beurre",10],["confiture",20],["compote",100],["lait",100]],
+   dej:[["patehypo",150],["courgette",120],["huile",5],["poulet",20],["pomme",120]],
+   gou:[["banane",100],["tapioca",100],["sucre",10]],
+   din:[["pdt",150],["hv",120],["poissonb",30],["beurre",5],["poire",100]]}},
+ {nom:"Jour 2", repas:{
+   pdj:[["painhypo",40],["beurre",10],["miel",15],["jus",150],["yaourt",60]],
+   dej:[["riz",120],["carotte",100],["jambon",20],["huile",5],["fraise",120]],
+   gou:[["compote",100],["boissonriz",150]],
+   din:[["ratatouille",200],["semoule",100],["emmental",10],["peche",120]]}},
+ {nom:"Jour 3", repas:{
+   pdj:[["painhypo",40],["beurre",10],["confiture",20],["lait",100],["orange",100]],
+   dej:[["patehypo",150],["tomate",100],["huile",5],["boeuf",20],["concombre",80],["pomme",100]],
+   gou:[["compote",100],["fecule",10],["sucre",10]],
+   din:[["pdt",150],["chouf",120],["saumon",20],["beurre",5],["ananas",100]]}},
+ {nom:"Jour 4", repas:{
+   pdj:[["painhypo",40],["beurre",10],["miel",15],["boissonriz",150],["banane",80]],
+   dej:[["riz",120],["courgette",100],["poulet",20],["huile",5],["raisin",100]],
+   gou:[["pomme",120],["compote",80]],
+   din:[["patehypo",150],["poireau",120],["creme",20],["poissonb",25],["poire",100]]}},
+ {nom:"Jour 5", repas:{
+   pdj:[["painhypo",40],["beurre",10],["confiture",20],["jus",150],["fbl",40]],
+   dej:[["pdt",150],["aubergine",100],["tomate",60],["jambon",20],["huile",5],["fraise",100]],
+   gou:[["banane",100],["tapioca",100],["sucre",10]],
+   din:[["semoule",100],["carotte",100],["poivron",60],["huile",5],["boeuf",20],["compote",100]]}}
+];
+const BUILT_DAYS = DAYS_SRC.map(d => {
+  const r = {}; MEALS.forEach(m => { r[m.key] = exp(d.repas[m.key]); });
+  return {nom:d.nom, repas:r, kind:"builtin"};
+});
+for (let i = 5; i < 10; i++){
+  const r = {};
+  r.pdj = IDEAS.pdj[i % IDEAS.pdj.length].items;
+  r.dej = IDEAS.dej[(i + 2) % IDEAS.dej.length].items;
+  r.gou = IDEAS.gou[(i + 1) % IDEAS.gou.length].items;
+  r.din = IDEAS.din[(i + 4) % IDEAS.din.length].items;
+  BUILT_DAYS.push({nom:"Jour " + (i + 1), repas:r, kind:"builtin"});
+}
+
+/* ---------- calculs ---------- */
+function mealTotal(key){ return itemsTotal(state.meals[key]); }
+function dayTotal(){ return MEALS.reduce((s, m) => s + mealTotal(m.key), 0); }
+function budgetFor(i){ return state.allowance * state.split[i] / 100; }
+const clone = items => items.map(i => ({name:i.name, p100:i.p100, g:i.g}));
+
+/* ---------- aliments : recherche, ajout libre ---------- */
+function resolveByName(name){
+  const n = name.trim().toLowerCase();
+  if (!n) return null;
+  for (const c of state.customFoods) if (c.name.toLowerCase() === n) return c;
+  for (const f of FOODS) if (f[1].toLowerCase() === n) return {name:f[1], p100:f[2]};
+  return null;
+}
+function rebuildFoodList(){
+  const dl = $("#foodList"); dl.textContent = "";
+  state.customFoods.forEach(c => dl.append(h("option", {value:c.name, label:fmt(c.p100) + " g/100 g (mon aliment)"})));
+  FOODS.forEach(f => dl.append(h("option", {value:f[1], label:fmt(f[2]) + " g/100 g"})));
+}
+
+/* ---------- type ---------- */
+function renderType(){
+  $("#type1").checked = state.type === "1";
+  $("#type2").checked = state.type === "2";
+  $("#typenote").textContent = state.type === "1"
+    ? "Mode type I : le calculateur compare vos repas au quota de protéines naturelles fixé par votre équipe."
+    : "Mode type II : la prise en charge est différente (souvent plus de protéines et de lipides, moins de glucides). Aucun plafond de protéines n'est appliqué ici. Suivez les consignes de votre équipe.";
+}
+document.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener("change", () => {
+  state.type = r.value; save(); renderType(); renderProtein(); renderMenus();
+}));
+
+/* ---------- onglets ---------- */
+const TABS = ["medicaments","proteines","menus","suivi","urgence","infos"];
+function showTab(name){
+  if (TABS.indexOf(name) < 0) name = "medicaments";
+  for (const t of TABS) $("#p-" + t).hidden = t !== name;
+  if (name === "suivi") renderSuivi();
+  if (name === "urgence") renderUrgence();
+  document.querySelectorAll("#tabbar button").forEach(b => {
+    if (b.dataset.tab === name) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  });
+}
+document.querySelectorAll("#tabbar button").forEach(b => b.addEventListener("click", () => {
+  const n = b.dataset.tab;
+  try{ history.replaceState(null, "", "#" + n); }catch(e){ location.hash = n; }
+  showTab(n);
+}));
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+
+/* ================= MÉDICAMENTS ================= */
+let formTimes = ["08:00"];
+let editingId = null;
+function renderTimeInputs(){
+  const box = $("#timeInputs"); box.textContent = "";
+  formTimes.forEach((t, i) => {
+    box.append(h("input", {type:"time", id:"medTime" + i, value:t, "aria-label":"Heure de prise " + (i+1),
+      onchange:e => { formTimes[i] = e.target.value; }}));
+    if (formTimes.length > 1) box.append(h("button", {type:"button", class:"xbtn", "aria-label":"Retirer cette heure",
+      onclick:() => { formTimes.splice(i, 1); renderTimeInputs(); }, text:"×"}));
+  });
+  box.append(h("button", {type:"button", class:"btn ghost small", onclick:() => { formTimes.push("12:00"); renderTimeInputs(); }, text:"+ Ajouter une heure"}));
+}
+function renderDayBoxes(checked){
+  const box = $("#dayBoxes"); box.textContent = "";
+  DAYNAMES.forEach((d, i) => {
+    const on = checked ? checked.indexOf(i) >= 0 : true;
+    box.append(h("label", null, h("input", {type:"checkbox", id:"day" + i, checked:on}), d.slice(0,3) + "."));
+  });
+}
+function resetForm(){
+  editingId = null;
+  $("#medName").value = ""; $("#medDose").value = ""; $("#medNote").value = ""; $("#medStock").value = "";
+  $("#medStart").value = dateKey(new Date());
+  formTimes = ["08:00"]; renderTimeInputs(); renderDayBoxes();
+  $("#addMed").textContent = "Ajouter"; $("#medFormTitle").textContent = "Ajouter un médicament";
+  $("#cancelEdit").hidden = true; $("#medErr").textContent = "";
+}
+function startEdit(m){
+  editingId = m.id;
+  $("#medName").value = m.name; $("#medDose").value = m.dose || ""; $("#medNote").value = m.note || "";
+  $("#medStart").value = m.start;
+  $("#medStock").value = m.stock == null ? "" : String(m.stock);
+  formTimes = m.times.slice(); renderTimeInputs(); renderDayBoxes(m.days);
+  $("#addMed").textContent = "Enregistrer les modifications";
+  $("#medFormTitle").textContent = "Modifier le médicament";
+  $("#cancelEdit").hidden = false;
+  try{ $("#medForm").scrollIntoView({behavior:"smooth", block:"start"}); }catch(e){}
+}
+function nextMatchingDate(startStr, days){
+  const p = startStr.split("-");
+  let d = new Date(+p[0], +p[1]-1, +p[2]);
+  for (let i = 0; i < 7; i++){
+    if (days.indexOf(dayIdx(d)) >= 0) return d;
+    d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  }
+  return d;
+}
+function rrule(days){
+  if (days.length === 7) return "RRULE:FREQ=DAILY";
+  return "RRULE:FREQ=WEEKLY;BYDAY=" + days.slice().sort((a,b) => a-b).map(i => BYDAY[i]).join(",");
+}
+function stamp(d, hh, mm, addMin){
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm + (addMin || 0));
+  return x.getFullYear() + pad(x.getMonth()+1) + pad(x.getDate()) + "T" + pad(x.getHours()) + pad(x.getMinutes()) + "00";
+}
+function medTitle(m){ return "Médicament : " + m.name + (m.dose ? " (" + m.dose + ")" : ""); }
+function medDetails(m){ return (m.note ? m.note + "\n" : "") + "Rappel créé avec Suivi Citrullinémie. Dose et horaires : voir votre ordonnance."; }
+function gcalLink(m, time){
+  const t = time.split(":");
+  const d = nextMatchingDate(m.start, m.days);
+  const q = new URLSearchParams({
+    action:"TEMPLATE",
+    text:medTitle(m),
+    details:medDetails(m),
+    dates:stamp(d, +t[0], +t[1], 0) + "/" + stamp(d, +t[0], +t[1], 15),
+    recur:rrule(m.days)
+  });
+  try{ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) q.set("ctz", tz); }catch(e){}
+  return "https://calendar.google.com/calendar/render?" + q.toString();
+}
+function icsEsc(s){ return String(s).replace(/[\\;,]/g, c => "\\" + c).replace(/\r?\n/g, "\\n"); }
+function buildICS(){
+  const now = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const trig = state.alarmMin > 0 ? "-PT" + state.alarmMin + "M" : "PT0M";
+  const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Suivi Citrullinemie//FR","CALSCALE:GREGORIAN"];
+  state.meds.forEach(m => m.times.forEach(time => {
+    const t = time.split(":");
+    const d = nextMatchingDate(m.start, m.days);
+    L.push("BEGIN:VEVENT",
+      "UID:" + m.id + "-" + time.replace(":", "") + "@suivi-citrullinemie",
+      "DTSTAMP:" + now,
+      "DTSTART:" + stamp(d, +t[0], +t[1], 0),
+      "DTEND:" + stamp(d, +t[0], +t[1], 15),
+      rrule(m.days),
+      "SUMMARY:" + icsEsc(medTitle(m)),
+      "DESCRIPTION:" + icsEsc(medDetails(m)),
+      "BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:" + trig,"DESCRIPTION:" + icsEsc(medTitle(m)),"END:VALARM",
+      "END:VEVENT");
+  }));
+  L.push("END:VCALENDAR");
+  return L.join("\r\n");
+}
+async function saveFile(filename, data){
+  try{
+    if (window.claude && window.claude.use){
+      const dl = await window.claude.use("downloads");
+      if (dl){
+        try{ await dl.save({filename:filename, data:data}); return "ok"; }
+        catch(err){ if (err && err.code === "declined") return "declined"; if (err && err.code === "host_unavailable") return "host"; }
+      }
+    }
+  }catch(e){}
+  try{
+    const blob = data instanceof Blob ? data : new Blob([data], {type:"text/calendar"});
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = u; a.download = filename;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 3000);
+    return "ok";
+  }catch(e){}
+  return "fail";
+}
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+  try{
+    const ta = h("textarea", {style:"position:fixed;opacity:0"}); ta.value = text; document.body.append(ta);
+    ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok;
+  }catch(e){}
+  return false;
+}
+$("#addMed").addEventListener("click", () => {
+  const name = $("#medName").value.trim();
+  const times = Array.from(new Set(formTimes.filter(Boolean))).sort();
+  const days = [];
+  for (let i = 0; i < 7; i++) if ($("#day" + i).checked) days.push(i);
+  const start = $("#medStart").value || dateKey(new Date());
+  const err = $("#medErr");
+  if (!name){ err.textContent = "Indiquez le nom du médicament."; return; }
+  if (!times.length){ err.textContent = "Ajoutez au moins une heure de prise."; return; }
+  if (!days.length){ err.textContent = "Cochez au moins un jour."; return; }
+  err.textContent = "";
+  const sv = $("#medStock").value.trim();
+  const data = {name:name, dose:$("#medDose").value.trim(), note:$("#medNote").value.trim(), times:times, days:days, start:start, stock: sv === "" ? null : Math.max(0, parseInt(sv, 10) || 0)};
+  if (editingId){
+    const m = state.meds.find(x => x.id === editingId);
+    if (m) Object.assign(m, data);
+    toast("Modification enregistrée. Réimportez le fichier ou le lien d'agenda pour mettre l'agenda à jour.");
+  } else {
+    state.meds.push(Object.assign({id:"m" + Date.now().toString(36)}, data));
+    toast("Médicament enregistré sur cet appareil. Envoyez-le vers Google Agenda depuis sa carte.");
+  }
+  save(); resetForm(); renderMeds(); renderToday();
+});
+$("#cancelEdit").addEventListener("click", resetForm);
+function renderMeds(){
+  const root = $("#medList2"); root.textContent = "";
+  $("#exportCard").hidden = !state.meds.length;
+  $("#medsTitle").hidden = !state.meds.length;
+  if (!state.meds.length){
+    root.append(h("div", {class:"card muted", text:"Aucun médicament enregistré. Ajoutez-en un ci-dessus pour obtenir vos rappels."}));
+    return;
+  }
+  state.meds.forEach((m, mi) => {
+    const allDays = m.days.length === 7;
+    root.append(h("div", {class:"card med"},
+      h("h3", {text:m.name}),
+      h("p", {class:"muted"}, (m.dose || "Dose non précisée"), m.note ? " · " + m.note : ""),
+      stockLine(m),
+      h("div", {class:"row", style:"margin-top:8px;align-items:center"},
+        m.times.map(t => h("span", {class:"chip", text:t})),
+        h("span", {class:"muted", text:(allDays ? "tous les jours" : m.days.map(i => DAYNAMES[i].slice(0,3) + ".").join(" ")) + " · depuis le " + m.start.split("-").reverse().join("/")})),
+      h("div", {class:"links"},
+        m.times.map(t => h("a", {class:"btn small", href:gcalLink(m, t), target:"_blank", rel:"noopener", text:"Google Agenda · " + t})),
+        h("button", {class:"btn ghost small", type:"button", onclick:() => startEdit(m), text:"Modifier"}),
+        h("button", {class:"btn danger small", type:"button", onclick:() => { state.meds.splice(mi, 1); save(); if (editingId === m.id) resetForm(); renderMeds(); renderToday(); }, text:"Supprimer"}))));
+  });
+}
+$("#alarmMin").addEventListener("change", e => { state.alarmMin = +e.target.value; save(); });
+$("#dlIcs").addEventListener("click", async () => {
+  const r = await saveFile("rappels-medicaments.ics", buildICS());
+  toast(r === "declined" ? "Téléchargement annulé." : r === "ok" ? "Fichier prêt. Si rien ne se télécharge, utilisez « Copier le contenu .ics »." : "Téléchargement impossible ici. Utilisez « Copier le contenu .ics ».");
+});
+$("#cpIcs").addEventListener("click", async () => {
+  const ok = await copyText(buildICS());
+  toast(ok ? "Contenu copié. Collez-le dans un fichier nommé rappels.ics puis importez-le." : "Copie refusée par le navigateur.");
+});
+
+/* --- PDF de l'agenda de prises --- */
+const WD = ["lun.","mar.","mer.","jeu.","ven.","sam.","dim."];
+const applies = (m, d) => m.days.indexOf(dayIdx(d)) >= 0 && dateKey(d) >= m.start;
+function buildPdf(patient, year, month0, n){
+  const J = window.jspdf && window.jspdf.jsPDF;
+  if (!J) return null;
+  const doc = new J({orientation:"landscape", unit:"mm", format:"a4"});
+  doc.setProperties({title:"Agenda de prises"});
+  const W = 297, H = 210, M = 12;
+  let first = true;
+  for (let k = 0; k < n; k++){
+    const y = year + Math.floor((month0 + k) / 12), mo = (month0 + k) % 12;
+    const nd = new Date(y, mo + 1, 0).getDate();
+    const dates = []; for (let d = 1; d <= nd; d++) dates.push(new Date(y, mo, d));
+    const slots = [];
+    state.meds.forEach(m => m.times.forEach(t => { if (dates.some(d => applies(m, d))) slots.push({m:m, t:t}); }));
+    slots.sort((a, b) => (toMin(a.t) - toMin(b.t)) || a.m.name.localeCompare(b.m.name, "fr"));
+    const CH = 9, chunks = [];
+    for (let i = 0; i < slots.length; i += CH) chunks.push(slots.slice(i, i + CH));
+    if (!chunks.length) chunks.push([]);
+    chunks.forEach((cs, ci) => {
+      if (!first) doc.addPage(); first = false;
+      doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(23, 107, 102);
+      doc.text("Agenda de prises - " + MONTHS[mo] + " " + y, M, 16);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(70);
+      const sub = [patient ? "Patient : " + patient : "", chunks.length > 1 ? "Partie " + (ci + 1) + "/" + chunks.length : ""].filter(Boolean).join("   ");
+      if (sub) doc.text(sub, W - M, 16, {align:"right"});
+      // légende sur deux colonnes, tous les médicaments
+      doc.setFontSize(8); doc.setTextColor(40);
+      const colLW = (W - 2 * M) / 2 - 6;
+      state.meds.forEach((m, i) => {
+        const days = m.days.length === 7 ? "tous les jours" : m.days.map(d => WD[d]).join(" ");
+        const line = m.name + (m.dose ? " - " + m.dose : "") + " - " + m.times.join(", ") + " - " + days + (m.note ? " - " + m.note : "");
+        const x = M + 3 + (i % 2) * ((W - 2 * M) / 2), yy = 22 + Math.floor(i / 2) * 7;
+        doc.splitTextToSize(line, colLW).slice(0, 2).forEach((p, j) => doc.text(p, x, yy + j * 3.5));
+      });
+      const ly = 22 + Math.ceil(state.meds.length / 2) * 7;
+      const ty = ly + 2, headH = 17, footY = H - 8;
+      const rowH = Math.min(7, (footY - 4 - ty - headH) / nd);
+      const dateW = 22;
+      const colW = cs.length ? Math.min(32, (W - 2 * M - dateW) / cs.length) : 0;
+      doc.setDrawColor(170); doc.setLineWidth(0.2);
+      // en-tête
+      doc.setFillColor(226, 240, 238); doc.rect(M, ty, dateW, headH, "FD");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(20);
+      doc.text("Date", M + dateW / 2, ty + headH / 2 + 1, {align:"center"});
+      cs.forEach((s, i) => {
+        const x = M + dateW + i * colW;
+        doc.setFillColor(226, 240, 238); doc.rect(x, ty, colW, headH, "FD");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text(s.t, x + colW / 2, ty + 4, {align:"center"});
+        doc.setFont("helvetica", "normal"); doc.setFontSize(6.8);
+        const lines = doc.splitTextToSize(s.m.name, colW - 2).slice(0, 2);
+        if (s.m.dose) lines.push(doc.splitTextToSize(s.m.dose, colW - 2)[0]);
+        lines.forEach((ln, j) => doc.text(ln, x + colW / 2, ty + 7.6 + j * 3.1, {align:"center"}));
+      });
+      // lignes
+      dates.forEach((d, i) => {
+        const y0 = ty + headH + i * rowH, we = dayIdx(d) >= 5;
+        if (we) doc.setFillColor(238, 245, 244); else doc.setFillColor(255, 255, 255);
+        doc.rect(M, y0, dateW, rowH, "FD");
+        doc.setFont("helvetica", we ? "bold" : "normal"); doc.setFontSize(8); doc.setTextColor(20);
+        doc.text(WD[dayIdx(d)] + " " + pad(d.getDate()), M + 2, y0 + rowH / 2 + 1.1);
+        cs.forEach((s, j) => {
+          const x = M + dateW + j * colW, on = applies(s.m, d);
+          if (on){ doc.setFillColor(we ? 238 : 255, we ? 245 : 255, we ? 244 : 255); doc.rect(x, y0, colW, rowH, "FD");
+            const b = Math.min(3.6, rowH - 2.2); doc.setDrawColor(60); doc.rect(x + (colW - b) / 2, y0 + (rowH - b) / 2, b, b, "S"); doc.setDrawColor(170);
+          } else { doc.setFillColor(222, 226, 226); doc.rect(x, y0, colW, rowH, "FD"); }
+        });
+      });
+      if (!cs.length){ doc.setFontSize(10); doc.setTextColor(90); doc.text("Aucune prise prévue ce mois-ci.", M + dateW + 4, ty + headH + 8); }
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(110);
+      doc.text("Cochez chaque prise réalisée. Dose et horaires : voir l'ordonnance. En cas de prise oubliée, suivez la consigne de votre équipe médicale.", M, footY);
+      doc.text("Généré le " + new Date().toLocaleDateString("fr-FR") + " avec Suivi Citrullinémie", W - M, footY, {align:"right"});
+    });
+  }
+  return doc;
+}
+$("#pdfPatient").addEventListener("change", e => { state.patient = e.target.value.trim(); $("#patName").textContent = state.patient; save(); });
+$("#dlPdf").addEventListener("click", async () => {
+  if (!state.meds.length){ toast("Ajoutez d'abord un médicament."); return; }
+  const mv = $("#pdfMonth").value || (new Date().getFullYear() + "-" + pad(new Date().getMonth() + 1));
+  const p = mv.split("-"), n = +$("#pdfN").value || 1;
+  state.patient = $("#pdfPatient").value.trim(); save();
+  let doc;
+  try{ doc = buildPdf(state.patient, +p[0], +p[1] - 1, n); }catch(e){ doc = null; }
+  if (!doc){ toast("Le module PDF n'a pas pu se charger (connexion ?). Réessayez."); return; }
+  const r = await saveFile("agenda-prises-" + mv + ".pdf", doc.output("blob"));
+  toast(r === "declined" ? "Téléchargement annulé." : r === "ok" ? "PDF prêt (" + n + " mois)." : "Téléchargement impossible ici. Ouvrez la page dans un navigateur.");
+});
+
+/* --- aujourd'hui --- */
+function todayDoses(){
+  const now = new Date(), key = dateKey(now), di = dayIdx(now), out = [];
+  state.meds.forEach(m => {
+    if (m.days.indexOf(di) < 0 || m.start > key) return;
+    m.times.forEach(t => out.push({id:m.id + "@" + t, med:m, time:t, taken:!!(state.taken[key] && state.taken[key][m.id + "@" + t])}));
+  });
+  out.sort((a, b) => toMin(a.time) - toMin(b.time));
+  return out;
+}
+function setTaken(id, val){
+  const mm = state.meds.find(x => x.id === id.split("@")[0]), k0 = dateKey(new Date());
+  const was = !!(state.taken[k0] && state.taken[k0][id]);
+  if (mm && mm.stock != null && was !== !!val) mm.stock = Math.max(0, mm.stock + (val ? -1 : 1));
+  setTakenRaw(id, val);
+}
+function setTakenRaw(id, val){
+  const key = dateKey(new Date());
+  state.taken[key] = state.taken[key] || {};
+  if (val) state.taken[key][id] = true; else delete state.taken[key][id];
+  const keys = Object.keys(state.taken).sort();
+  while (keys.length > 60) delete state.taken[keys.shift()];
+  save(); renderToday();
+}
+function renderToday(){
+  const now = new Date(), nowMin = now.getHours()*60 + now.getMinutes();
+  $("#todayDate").textContent = now.toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"});
+  const root = $("#today"); root.textContent = "";
+  const doses = todayDoses();
+  const due = [];
+  if (!doses.length){
+    root.append(h("p", {class:"muted", text:state.meds.length ? "Aucune prise prévue aujourd'hui." : "Vos prises du jour apparaîtront ici dès que vous aurez ajouté un médicament."}));
+  }
+  doses.forEach(d => {
+    const diff = nowMin - toMin(d.time);
+    let chip;
+    if (d.taken) chip = h("span", {class:"chip ok", text:"Prise confirmée"});
+    else if (diff < 0) chip = h("span", {class:"chip", text:"À venir"});
+    else if (diff <= 60){ chip = h("span", {class:"chip warn", text:"À prendre"}); due.push(d); }
+    else chip = h("span", {class:"chip crit", text:"Non confirmée, en retard"});
+    root.append(h("div", {class:"dose"},
+      h("span", {class:"t", text:d.time}),
+      h("span", {class:"n"}, h("strong", {text:d.med.name}), d.med.dose ? " · " + d.med.dose : "", d.med.note ? h("div", {class:"muted", style:"font-size:.88rem", text:d.med.note}) : null),
+      chip,
+      h("button", {class:"btn ghost small", type:"button", onclick:() => setTaken(d.id, !d.taken), text:d.taken ? "Annuler" : "Marquer comme pris"})));
+  });
+  if (doses.some(d => !d.taken && nowMin - toMin(d.time) > 60))
+    root.append(h("p", {class:"muted", style:"font-size:.88rem;margin-top:8px", text:"Prise oubliée ou décalée : suivez la consigne de votre équipe, ne doublez pas une dose de votre propre initiative."}));
+  const b = $("#dueBanner"); b.textContent = "";
+  if (due.length){
+    b.append(h("div", {class:"banner", role:"alert"},
+      h("span", {text:"C'est l'heure : " + due.map(d => d.med.name + " (" + d.time + ")").join(", ")}),
+      h("button", {class:"btn small", type:"button", onclick:() => { due.forEach(d => setTaken(d.id, true)); }, text:"Tout marquer comme pris"})));
+  }
+  document.title = (due.length ? "● " : "") + "Suivi Citrullinémie";
+}
+
+/* ================= PROTÉINES ================= */
+function addFoodTo(key, nameEl, gEl, pEl){
+  const name = nameEl.value.trim(), g = parseFloat(String(gEl.value).replace(",", "."));
+  if (!name){ toast("Tapez le nom d'un aliment, ou choisissez-en un dans la liste."); nameEl.focus(); return; }
+  if (!(g > 0)){ toast("Indiquez la quantité en grammes."); gEl.focus(); return; }
+  let f = resolveByName(name);
+  if (!f){
+    const p = parseFloat(String(pEl.value).replace(",", "."));
+    if (!(p >= 0)){ toast("« " + name + " » n'est pas dans la liste : indiquez ses protéines pour 100 g (étiquette) pour l'ajouter."); pEl.focus(); return; }
+    f = {name:name, p100:p};
+    state.customFoods.push(f);
+    rebuildFoodList();
+    toast("« " + name + " » enregistré dans Mes aliments, disponible partout.");
+  }
+  state.meals[key].push({name:f.name, p100:f.p100, g:g});
+  save(); renderProtein();
+}
+function nextName(base, list){
+  let n = 1; while (list.some(x => x.nom.toLowerCase() === (base + " " + n).toLowerCase())) n++;
+  return base + " " + n;
+}
+function upsertByName(list, obj){
+  const i = list.findIndex(x => x.nom.toLowerCase() === obj.nom.toLowerCase());
+  if (i >= 0) list[i] = obj; else list.push(obj);
+}
+function renderProtein(){
+  const root = $("#proteinRoot"); root.textContent = "";
+  const t1 = state.type === "1";
+  const total = dayTotal();
+
+  const summary = h("div", {class:"card"});
+  if (t1){
+    const ratio = state.allowance > 0 ? total / state.allowance : 0;
+    summary.append(
+      h("h2", {text:"Quota quotidien"}),
+      h("div", {class:"row", style:"margin-top:10px"},
+        h("div", {class:"field"},
+          h("label", {for:"allow", text:"Protéines naturelles autorisées (g par jour)"}),
+          h("input", {type:"number", id:"allow", min:"0", step:"0.5", value:state.allowance, inputmode:"decimal",
+            onchange:e => { const v = parseFloat(String(e.target.value).replace(",", ".")); if (v >= 0){ state.allowance = v; state.allowanceCustom = true; save(); } renderProtein(); renderMenus(); }})),
+        state.allowanceCustom ? null : h("span", {class:"chip warn", text:"Valeur d'exemple : remplacez-la par le quota prescrit"})),
+      h("div", {style:"margin-top:14px"},
+        h("div", {class:"big", text:fmt(total) + " g"}, h("span", {class:"muted", style:"font-size:1rem;font-family:var(--body)", text:" sur " + fmt(state.allowance) + " g"})),
+        h("div", {class:"meter" + (ratio > 1 ? " over" : ""), style:"margin-top:6px"}, h("div", {style:"width:" + Math.min(100, ratio * 100) + "%"})),
+        h("p", {class:"muted", style:"margin-top:6px", text:total === 0 ? "Ajoutez des aliments dans les repas ci-dessous." : (ratio <= 1 ? "Il reste " + fmt(state.allowance - total) + " g pour la journée." : "Le quota du jour est dépassé de " + fmt(total - state.allowance) + " g. Parlez-en à votre équipe si cela se répète.")})));
+    const sum = state.split.reduce((a, b) => a + b, 0);
+    const sg = h("div", {class:"splitgrid", style:"margin-top:10px"});
+    MEALS.forEach((m, i) => sg.append(h("div", {class:"field"},
+      h("label", {for:"split" + i, text:m.label + " (%)"}),
+      h("input", {type:"number", id:"split" + i, min:"0", max:"100", step:"5", value:state.split[i],
+        onchange:e => { const v = parseFloat(e.target.value); state.split[i] = v >= 0 ? v : 0; save(); renderProtein(); }}))));
+    summary.append(h("h3", {style:"margin-top:18px", text:"Répartition par repas"}), sg,
+      h("p", {class:sum === 100 ? "muted" : "", style:"margin-top:6px;" + (sum === 100 ? "" : "color:var(--warn);font-weight:600"), text:"Total des pourcentages : " + fmt(sum, 0) + " %" + (sum === 100 ? "" : " (il devrait faire 100 %)")}),
+      h("p", {class:"muted", style:"font-size:.9rem;margin-top:4px", text:"Répartition par défaut modifiable. Votre diététicien(ne) peut vous en indiquer une autre."}));
+  } else {
+    summary.append(
+      h("h2", {text:"Suivi des protéines"}),
+      h("p", {class:"muted", style:"margin:6px 0 10px", text:"En mode type II, ce calculateur sert à suivre vos apports sans plafond. Les cibles viennent de votre équipe."}),
+      h("div", {class:"big", text:fmt(total) + " g"}, h("span", {class:"muted", style:"font-size:1rem;font-family:var(--body)", text:" aujourd'hui"})));
+  }
+  root.append(summary);
+
+  const saveName = h("input", {type:"text", id:"saveName", placeholder:"Nom (facultatif)", value:""});
+  const meals = h("div", {class:"meals"});
+  MEALS.forEach((m, i) => {
+    const items = state.meals[m.key];
+    const tot = itemsTotal(items);
+    const b = budgetFor(i);
+    const ratio = t1 && b > 0 ? tot / b : 0;
+    const card = h("div", {class:"card"});
+    card.append(h("div", {class:"mealhead"},
+      h("h3", {text:m.label}),
+      h("span", {class:"big", style:"font-size:1.3rem", text:fmt(tot) + " g" + (t1 ? " / " + fmt(b) + " g" : "")})));
+    if (t1){
+      card.append(h("div", {class:"meter" + (ratio > 1 ? " over" : "")}, h("div", {style:"width:" + Math.min(100, ratio * 100) + "%"})));
+      card.append(h("p", {class:"chip " + (!items.length ? "" : ratio <= 1 ? "ok" : "warn"), style:"margin-top:8px",
+        text:!items.length ? "Aucun aliment ajouté" : ratio <= 1 ? "Reste " + fmt(b - tot) + " g" : "Dépasse de " + fmt(tot - b) + " g"}));
+    }
+    const list = h("div", {style:"margin-top:8px"});
+    items.forEach((it, k) => list.append(h("div", {class:"item"},
+      h("span", {class:"nm", text:it.name}),
+      h("input", {type:"number", min:"0", step:"5", value:it.g, "aria-label":"Quantité en grammes de " + it.name,
+        onchange:e => { const v = parseFloat(e.target.value); it.g = v >= 0 ? v : 0; save(); renderProtein(); }}),
+      h("span", {class:"p", text:fmt(itemP(it)) + " g"}),
+      h("button", {class:"xbtn", type:"button", "aria-label":"Retirer " + it.name, onclick:() => { items.splice(k, 1); save(); renderProtein(); }, text:"×"}))));
+    if (items.length) list.append(h("p", {class:"muted", style:"font-size:.8rem;margin-top:2px", text:"Colonnes : aliment, quantité en g, protéines."}));
+    card.append(list);
+    const fn = h("input", {type:"text", id:"fn-" + m.key, class:"fn", list:"foodList", placeholder:"Aliment : tapez pour chercher", autocomplete:"off", "aria-label":"Aliment"});
+    const gi = h("input", {type:"number", id:"g-" + m.key, class:"gi", min:"1", step:"5", placeholder:"g", "aria-label":"Quantité en grammes", inputmode:"decimal"});
+    const pi = h("input", {type:"text", id:"p-" + m.key, class:"pi", placeholder:"prot./100 g", title:"Seulement pour un aliment absent de la liste (valeur de l'étiquette)", "aria-label":"Protéines pour 100 g, si l'aliment est absent de la liste", inputmode:"decimal"});
+    const go = () => addFoodTo(m.key, fn, gi, pi);
+    [fn, gi, pi].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); go(); } }));
+    card.append(h("div", {class:"addrow"}, fn, gi, pi, h("button", {class:"btn small", type:"button", onclick:go, text:"Ajouter"})));
+    card.append(h("div", {class:"links"}, h("button", {class:"btn ghost small", type:"button", onclick:() => {
+      if (!items.length){ toast("Ajoutez d'abord des aliments à ce repas."); return; }
+      const nom = ($("#saveName").value.trim()) || nextName(m.label, state.myMeals[m.key]);
+      upsertByName(state.myMeals[m.key], {nom:nom, items:clone(items)}); save(); renderMenus();
+      toast("Repas « " + nom + " » enregistré dans Mes repas (onglet Menus).");
+    }, text:"Enregistrer ce repas"})));
+    meals.append(card);
+  });
+  root.append(meals);
+
+  // enregistrer la journée
+  root.append(h("div", {class:"card"},
+    h("h3", {text:"Créer mon menu"}),
+    h("p", {class:"muted", style:"margin:4px 0 10px", text:"Composez la journée ci-dessus avec les aliments de votre choix, donnez-lui un nom, puis enregistrez-la. Elle apparaît dans l'onglet Menus avec son calcul. Le même nom remplace l'ancienne version."}),
+    h("div", {class:"row"},
+      h("div", {class:"field"}, h("label", {for:"saveName", text:"Nom du menu ou du repas"}), saveName),
+      h("button", {class:"btn small", type:"button", onclick:() => {
+        if (!MEALS.some(m => state.meals[m.key].length)){ toast("La journée est vide : ajoutez des aliments d'abord."); return; }
+        const nom = $("#saveName").value.trim() || nextName("Mon menu", state.myMenus);
+        const r = {}; MEALS.forEach(m => { r[m.key] = clone(state.meals[m.key]); });
+        upsertByName(state.myMenus, {nom:nom, repas:r, kind:"mine"}); save(); renderMenus();
+        toast("Menu « " + nom + " » enregistré (onglet Menus).");
+      }, text:"Enregistrer la journée comme menu"}))));
+
+  // mes aliments
+  const mine = h("details", {class:"card"},
+    h("summary", {text:"Mes aliments (" + state.customFoods.length + ")"}),
+    h("p", {class:"muted", style:"margin:8px 0"}, "Ajoutez ici tout produit lu sur une étiquette : il apparaît ensuite dans la recherche de chaque repas."),
+    h("div", {class:"row"},
+      h("div", {class:"field", style:"flex:1 1 200px"}, h("label", {for:"cfName", text:"Nom du produit"}), h("input", {type:"text", id:"cfName"})),
+      h("div", {class:"field"}, h("label", {for:"cfP", text:"Protéines pour 100 g"}), h("input", {type:"number", id:"cfP", min:"0", step:"0.1", inputmode:"decimal"})),
+      h("div", {class:"field"}, h("label", {for:"cfK", text:"kcal pour 100 g (facultatif)"}), h("input", {type:"number", id:"cfK", min:"0", step:"1", inputmode:"decimal"})),
+      h("button", {class:"btn small", type:"button", onclick:() => {
+        const n = $("#cfName").value.trim(), p = parseFloat(String($("#cfP").value).replace(",", "."));
+        if (!n || !(p >= 0)){ toast("Indiquez un nom et la valeur de protéines pour 100 g."); return; }
+        const ex = state.customFoods.find(c => c.name.toLowerCase() === n.toLowerCase());
+        const kc = parseFloat(String($("#cfK").value).replace(",", ".")) || 0;
+        if (ex){ ex.p100 = p; ex.kcal = kc; } else state.customFoods.push({name:n, p100:p, kcal:kc});
+        save(); rebuildFoodList(); renderProtein(); toast("« " + n + " » enregistré.");
+      }, text:"Enregistrer"})),
+    state.customFoods.map((c, i) => h("div", {class:"menuitem", style:"margin-top:6px"}, h("span", {text:c.name + " · " + fmt(c.p100) + " g/100 g"}),
+      h("button", {class:"xbtn", type:"button", "aria-label":"Supprimer " + c.name, onclick:() => { state.customFoods.splice(i, 1); save(); rebuildFoodList(); renderProtein(); }, text:"×"}))));
+  root.append(mine);
+  root.append(h("div", null, h("button", {class:"btn ghost small", type:"button", onclick:() => {
+    MEALS.forEach(m => { state.meals[m.key] = []; }); save(); renderProtein(); toast("Journée vidée.");
+  }, text:"Vider la journée"})));
+}
+
+/* ================= MENUS ================= */
+let menuSel = 0, ideaSlot = "pdj", suggestion = null, genBySlot = {};
+function allMenus(){
+  const l = BUILT_DAYS.concat(state.myMenus.map(m => ({nom:m.nom, repas:m.repas, kind:"mine"})));
+  if (suggestion) l.push(suggestion);
+  return l;
+}
+function menuTotal(menu){ return MEALS.reduce((s, m) => s + itemsTotal(menu.repas[m.key]), 0); }
+function ideasFor(key){
+  return IDEAS[key].concat(state.myMeals[key].map(x => ({nom:x.nom, items:x.items, mine:true})));
+}
+function makeSuggestion(){
+  let best = null, bestScore = 1e9;
+  for (let n = 0; n < 400; n++){
+    const pick = {}; let tot = 0, dev = 0;
+    MEALS.forEach((m, i) => {
+      const pool = ideasFor(m.key);
+      const idea = pool[Math.floor(Math.random() * pool.length)];
+      pick[m.key] = idea; const t = itemsTotal(idea.items); tot += t; dev += Math.abs(t - budgetFor(i));
+    });
+    const score = Math.abs(tot - state.allowance) + 0.3 * dev;
+    if (score < bestScore){ bestScore = score; best = pick; }
+  }
+  const r = {}; MEALS.forEach(m => { r[m.key] = clone(best[m.key].items); });
+  suggestion = {nom:"Suggestion proche de mon quota", repas:r, kind:"sugg"};
+  menuSel = allMenus().length - 1;
+}
+function sendItems(key, items){ clone(items).forEach(i => state.meals[key].push(i)); }
+function renderMenus(){
+  const root = $("#menusRoot"); root.textContent = "";
+  if (state.type !== "1"){
+    root.append(h("div", {class:"card"},
+      h("h2", {text:"Menus"}),
+      h("p", {style:"margin-top:8px", text:"Les menus proposés ici sont pauvres en protéines et conviennent au type I. Ils ne sont pas adaptés au déficit en citrine (type II), dont l'alimentation est différente. Demandez à votre équipe un plan alimentaire adapté. Vous pouvez tout de même utiliser le calculateur pour suivre vos propres repas."})));
+    return;
+  }
+  const menus = allMenus();
+  if (menuSel >= menus.length || menuSel < 0) menuSel = 0;
+  const menu = menus[menuSel];
+  const dayTot = menuTotal(menu);
+
+  // sélecteur
+  const sel = h("select", {id:"menuPick", "aria-label":"Choisir un menu", onchange:e => { menuSel = +e.target.value; renderMenus(); }});
+  const g1 = h("optgroup", {label:"Menus proposés"}), g2 = h("optgroup", {label:"Mes menus"}), g3 = h("optgroup", {label:"Suggestion"});
+  menus.forEach((m, i) => (m.kind === "builtin" ? g1 : m.kind === "mine" ? g2 : g3).append(h("option", {value:String(i), selected:i === menuSel, text:m.nom + " (" + fmt(menuTotal(m)) + " g)"})));
+  sel.append(g1); if (g2.children.length) sel.append(g2); if (g3.children.length) sel.append(g3);
+
+  const head = h("div", {class:"card"},
+    h("h2", {text:"Menus pauvres en protéines"}),
+    h("p", {class:"muted", style:"margin:6px 0 12px", text:"Dix journées types, plus vos propres menus. Les protéines sont toujours recalculées d'après les quantités. Adaptez-les à votre quota et à vos produits hypoprotidiques réels."}),
+    h("div", {class:"row"}, h("div", {class:"field", style:"flex:1 1 260px"}, h("label", {for:"menuPick", text:"Menu affiché"}), sel),
+      h("button", {class:"btn ghost small", type:"button", onclick:() => { makeSuggestion(); renderMenus(); }, text:"Proposer une journée proche de mon quota"})),
+    h("div", {class:"row", style:"margin-top:14px;align-items:center"},
+      h("span", {class:"big", text:fmt(dayTot) + " g"}),
+      h("span", {class:"muted", text:"de protéines sur la journée" + (state.allowanceCustom ? " (quota : " + fmt(state.allowance) + " g)" : "")}),
+      h("button", {class:"btn small", type:"button", onclick:() => {
+        MEALS.forEach(m => { state.meals[m.key] = clone(menu.repas[m.key]); });
+        save(); renderProtein(); toast("« " + menu.nom + " » envoyé dans le calculateur.");
+      }, text:"Envoyer la journée dans le calculateur"})));
+  if (menu.kind === "sugg"){
+    head.append(h("div", {class:"row", style:"margin-top:12px"},
+      h("div", {class:"field"}, h("label", {for:"sugName", text:"Nom pour l'enregistrer"}), h("input", {type:"text", id:"sugName", placeholder:"Mon menu"})),
+      h("button", {class:"btn small", type:"button", onclick:() => {
+        const nom = $("#sugName").value.trim() || nextName("Mon menu", state.myMenus);
+        const r = {}; MEALS.forEach(m => { r[m.key] = clone(menu.repas[m.key]); });
+        upsertByName(state.myMenus, {nom:nom, repas:r, kind:"mine"}); suggestion = null; save();
+        menuSel = BUILT_DAYS.length + state.myMenus.findIndex(x => x.nom === nom); renderMenus(); toast("Menu « " + nom + " » enregistré.");
+      }, text:"Enregistrer dans mes menus"})));
+  }
+  if (menu.kind === "mine"){
+    head.append(h("div", {class:"links"}, h("button", {class:"btn danger small", type:"button", onclick:() => {
+      state.myMenus = state.myMenus.filter(x => x.nom !== menu.nom); save(); menuSel = 0; renderMenus(); toast("Menu supprimé.");
+    }, text:"Supprimer ce menu"})));
+  }
+  root.append(head);
+
+  const grid = h("div", {class:"meals"});
+  MEALS.forEach(m => {
+    const list = menu.repas[m.key];
+    grid.append(h("div", {class:"card"},
+      h("div", {class:"mealhead"}, h("h3", {text:m.label}), h("span", {class:"chip", text:fmt(itemsTotal(list)) + " g de protéines"})),
+      list.length ? list.map(e => h("div", {class:"menuitem"}, h("span", {text:e.name}), h("span", {text:fmt(e.g, 0) + " g · " + fmt(itemP(e)) + " g prot."}))) : h("p", {class:"muted", text:"Repas vide."}),
+      h("div", {class:"links"}, h("button", {class:"btn ghost small", type:"button", onclick:() => {
+        sendItems(m.key, list); save(); renderProtein(); toast(m.label + " ajouté au calculateur.");
+      }, text:"Ajouter ce repas au calculateur"}))));
+  });
+  root.append(grid);
+
+  // idées de repas
+  const pool = ideasFor(ideaSlot);
+  const ideas = h("div", {class:"card"},
+    h("h2", {text:"Idées de repas"}),
+    h("p", {class:"muted", style:"margin:6px 0 12px", text:"Choisissez un moment de la journée. Un repas est généré selon votre quota : « Un autre repas » en produit un nouveau à chaque clic. Vos repas enregistrés et d'autres idées sont listés en dessous."}),
+    h("div", {class:"pills"}, MEALS.map(m => h("button", {type:"button", "aria-pressed":String(m.key === ideaSlot), onclick:() => { ideaSlot = m.key; renderMenus(); }, text:m.label}))),
+    genBlock(),
+    h("h3", {style:"margin-top:18px", text:"Autres idées et mes repas"}),
+    h("div", {style:"margin-top:8px"}, pool.map(idea => h("div", {class:"idea"},
+      h("div", {class:"mealhead"}, h("strong", {text:idea.nom + (idea.mine ? " (à moi)" : "")}), h("span", {class:"chip", text:fmt(itemsTotal(idea.items)) + " g de protéines"})),
+      h("p", {class:"muted", style:"font-size:.92rem", text:idea.items.map(i => i.name + " " + fmt(i.g, 0) + " g").join(" · ")}),
+      h("div", {class:"links", style:"margin-top:6px"},
+        h("button", {class:"btn ghost small", type:"button", onclick:() => { sendItems(ideaSlot, idea.items); save(); renderProtein(); toast("Ajouté au calculateur (" + MEALS.find(m => m.key === ideaSlot).label + ")."); }, text:"Ajouter au calculateur"}),
+        idea.mine ? h("button", {class:"btn danger small", type:"button", onclick:() => { state.myMeals[ideaSlot] = state.myMeals[ideaSlot].filter(x => x.nom !== idea.nom); save(); renderMenus(); }, text:"Supprimer"}) : null)))));
+  root.append(ideas);
+  root.append(h("p", {class:"muted", style:"font-size:.9rem", text:"Ces menus sont des exemples d'organisation, pas une prescription. Les valeurs des produits hypoprotidiques varient selon la marque : vérifiez l'étiquette."}));
+}
+
+/* ================= générateur de repas ================= */
+const LUNCH_GEN = [
+  {req:true, opts:[["pdt","pommes de terre",[120,150,180]],["riz","riz",[100,120,150]],["patehypo","pâtes hypoprotidiques",[120,150,180]],["semoule","semoule",[100,120]],["puree","purée",[120,150]],["patatedouce","patate douce",[120,150]],["polenta","polenta",[120,150]],["rizhypo","riz hypoprotidique",[100,120]]]},
+  {req:true, opts:[["carotte","carottes",[80,100,120]],["courgette","courgettes",[100,120]],["hv","haricots verts",[100,120]],["chouf","chou-fleur",[120,150]],["brocoli","brocoli",[100,120]],["epinard","épinards",[80,100]],["poireau","poireaux",[100,120]],["aubergine","aubergine",[100,120]],["poivron","poivron",[60,80]],["champi","champignons",[80,100]],["betterave","betterave",[80,100]],["navet","navets",[100,120]],["tomate","tomates",[80,100]]]},
+  {req:true, opts:[["poulet","poulet",[15,20,25]],["dinde","dinde",[15,20]],["boeuf","bœuf haché",[15,20]],["jambon","jambon blanc",[15,20]],["poissonb","poisson blanc",[20,25,30]],["saumon","saumon",[15,20]],["thon","thon",[20,25]],["oeuf","œuf",[25,30,40]],["tofu","tofu",[20,30]]]},
+  {req:true, opts:[["huile","huile",[5,8]],["beurre","beurre",[5,8,10]],["creme","crème fraîche",[15,20]]]},
+  {req:false, p:0.7, opts:[["pomme","pomme",[100,120]],["poire","poire",[100,120]],["compote","compote",[80,100,120]],["fraise","fraises",[80,100]],["ananas","ananas",[100]],["peche","pêche",[100]],["melon","melon",[100,150]],["banane","banane",[100]],["abricot","abricots",[100]],["cerise","cerises",[80,100]],["kiwi","kiwi",[80,100]]]}
+];
+const GEN = {
+  pdj:[
+    {req:true, opts:[["painhypo","pain hypoprotidique",[40,50,60]],["biscotte","biscottes",[20,30]],["flocons","flocons d'avoine",[30,40]],["cornflakes","corn flakes",[25,35]],["crepe","crêpe",[50,70]]]},
+    {req:true, opts:[["beurre","beurre",[5,8,10]],["confiture","confiture",[15,20,25]],["miel","miel",[10,15]]]},
+    {req:false, p:0.7, opts:[["lait","lait demi-écrémé",[100,150,200]],["jus","jus de pomme",[100,150]],["boissonriz","boisson de riz",[150,200]],["boissonavoine","boisson d'avoine",[150,200]],["jusorange","jus d'orange",[120,150]]]},
+    {req:false, p:0.8, opts:[["orange","orange",[100,150]],["pomme","pomme",[100,150]],["banane","banane",[80,100]],["fraise","fraises",[80,120]],["kiwi","kiwi",[80,100]],["peche","pêche",[100,120]],["clementine","clémentine",[100,150]],["compote","compote de pomme",[80,100,120]]]}
+  ],
+  dej: LUNCH_GEN,
+  din: LUNCH_GEN,
+  gou:[
+    {req:true, opts:[["pomme","pomme",[120,150]],["poire","poire",[120,150]],["banane","banane",[80,100]],["fraise","fraises",[80,120]],["kiwi","kiwi",[80,100]],["peche","pêche",[100,120]],["clementine","clémentine",[100,150]],["raisin","raisin",[80,100]],["abricot","abricot",[80,100]],["prune","prune",[80,100]]]},
+    {req:false, p:0.5, opts:[["biscuitshypo","biscuits hypoprotidiques",[20,30]],["yaourt","yaourt nature",[100,125]],["sorbet","sorbet",[100]],["tapioca","perles du Japon",[80,100]],["compote","compote",[80,100]]]}
+  ]
+};
+function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+function joinFr(a){ return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " et " + a[a.length - 1]; }
+function generateMeal(key){
+  const idx = MEALS.findIndex(m => m.key === key);
+  const budget = budgetFor(idx);
+  const prev = genBySlot[key] ? genBySlot[key].nom : "";
+  let best = null, bs = Infinity;
+  for (let n = 0; n < 150; n++){
+    const picks = [];
+    GEN[key].forEach(gr => {
+      if (!gr.req && Math.random() > (gr.p == null ? 0.6 : gr.p)) return;
+      const o = gr.opts[Math.floor(Math.random() * gr.opts.length)];
+      const g = o[2][Math.floor(Math.random() * o[2].length)];
+      picks.push({id:o[0], label:o[1], g:g});
+    });
+    if (!picks.length) continue;
+    const items = picks.map(p => ({name:FOOD[p.id].name, p100:FOOD[p.id].p100, g:p.g}));
+    const nom = cap(joinFr(picks.map(p => p.label)));
+    const score = Math.abs(itemsTotal(items) - budget) + (nom === prev ? 1000 : 0);
+    if (score < bs){ bs = score; best = {nom:nom, items:items}; }
+  }
+  return best || {nom:"Repas", items:[]};
+}
+function genBlock(){
+  const key = ideaSlot, idx = MEALS.findIndex(m => m.key === key);
+  if (!genBySlot[key]) genBySlot[key] = generateMeal(key);
+  const g = genBySlot[key], b = budgetFor(idx), tot = itemsTotal(g.items);
+  return h("div", {class:"card", style:"margin-top:12px;border-color:var(--accent)"},
+    h("div", {class:"mealhead"}, h("strong", {text:g.nom}), h("span", {class:"chip", text:fmt(tot) + " g / " + fmt(b) + " g visés"})),
+    h("div", {style:"margin-top:6px"}, g.items.map(it => h("div", {class:"menuitem"}, h("span", {text:it.name}), h("span", {text:fmt(it.g, 0) + " g · " + fmt(itemP(it)) + " g prot."})))),
+    h("div", {class:"links"},
+      h("button", {class:"btn small", type:"button", onclick:() => { sendItems(key, g.items); save(); renderProtein(); toast("Ajouté au calculateur."); }, text:"Ajouter au calculateur"}),
+      h("button", {class:"btn ghost small", type:"button", onclick:() => { genBySlot[key] = generateMeal(key); renderMenus(); }, text:"Un autre repas"}),
+      h("button", {class:"btn ghost small", type:"button", onclick:() => { upsertByName(state.myMeals[key], {nom:g.nom, items:clone(g.items)}); save(); renderMenus(); toast("Repas enregistré dans mes repas."); }, text:"Garder ce repas"})));
+}
+
+/* ================= stock des médicaments ================= */
+function stockLine(m){
+  if (m.stock == null) return null;
+  const perDay = m.times.length * m.days.length / 7;
+  const left = perDay > 0 ? Math.floor(m.stock / perDay) : 0;
+  return h("div", {class:"row", style:"margin-top:6px;align-items:center"},
+    h("span", {class:"chip " + (left <= 7 ? "crit" : ""), text:"Stock : " + m.stock + " prise(s), environ " + left + " jour(s)"}),
+    left <= 7 ? h("span", {class:"muted", text:"Renouvellement à prévoir auprès de la pharmacie"}) : null);
+}
+
+/* ================= SUIVI DU JOUR ================= */
+const SYMPT = ["Fatigue anormale","Somnolence","Refus alimentaire","Nausées","Maux de tête","Irritabilité","Élocution difficile","Équilibre instable","Fièvre"];
+const LABS = [["nh3","Ammoniémie"],["gln","Glutamine"],["cit","Citrulline"],["arg","Arginine"],["alb","Albumine"]];
+let labMarker = "nh3";
+function logOf(k){ state.log[k] = state.log[k] || {sym:[], temp:"", vom:0, note:""}; return state.log[k]; }
+function expectedDoses(d){
+  const today = dateKey(d) === dateKey(new Date()), now = new Date().getHours() * 60 + new Date().getMinutes(), out = [];
+  state.meds.forEach(m => { if (!applies(m, d)) return; m.times.forEach(t => { if (today && toMin(t) > now) return; out.push(m.id + "@" + t); }); });
+  return out;
+}
+function numField(id, label, val, onset){
+  return h("div", {class:"field"}, h("label", {for:id, text:label}),
+    h("input", {type:"number", id:id, min:"0", step:"0.5", inputmode:"decimal", value:(val === "" || val == null) ? "" : String(val),
+      onchange:e => { const v = parseFloat(String(e.target.value).replace(",", ".")); onset(v >= 0 ? v : 0); }}));
+}
+function areaField(id, label, val, onset){
+  return h("div", {class:"field", style:"margin-top:10px"}, h("label", {for:id, text:label}),
+    h("textarea", {id:id, onchange:e => onset(e.target.value)}, val || ""));
+}
+function gauge(label, val, target, unit, extra){
+  const r = target > 0 ? val / target : 0;
+  return h("div", {class:"card"},
+    h("div", {class:"mealhead"}, h("strong", {text:label}),
+      h("span", {class:"big", style:"font-size:1.2rem", text:fmt(val, unit === "g" ? 1 : 0) + " " + unit + (target > 0 ? " / " + fmt(target, 0) + " " + unit : "")})),
+    target > 0 ? h("div", {class:"meter" + (r > 1 ? " over" : ""), style:"margin-top:6px"}, h("div", {style:"width:" + Math.min(100, r * 100) + "%"})) : null,
+    h("p", {class:"muted", style:"margin-top:6px;font-size:.9rem", text:extra}));
+}
+function labsSvg(pts, id){
+  const W = 520, H = 180, P = 28;
+  const vals = pts.map(x => x[id]); let mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  if (mn === mx){ mn -= 1; mx += 1; }
+  const xs = i => P + (pts.length === 1 ? 0 : i * (W - 2 * P) / (pts.length - 1));
+  const ys = v => H - P - (v - mn) * (H - 2 * P) / (mx - mn);
+  const line = pts.map((x, i) => xs(i).toFixed(1) + "," + ys(x[id]).toFixed(1)).join(" ");
+  const dots = pts.map((x, i) => '<circle cx="' + xs(i).toFixed(1) + '" cy="' + ys(x[id]).toFixed(1) + '" r="4" fill="var(--accent)"><title>' + fmt(x[id]) + '</title></circle>').join("");
+  const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Évolution de la valeur" style="width:100%;height:auto">'
+    + '<line x1="' + P + '" y1="' + (H - P) + '" x2="' + (W - P) + '" y2="' + (H - P) + '" stroke="var(--line)"/>'
+    + '<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="' + line + '"/>' + dots
+    + '<text x="2" y="' + (P + 4) + '" font-size="11" fill="var(--muted)">' + fmt(mx) + '</text>'
+    + '<text x="2" y="' + (H - P) + '" font-size="11" fill="var(--muted)">' + fmt(mn) + '</text></svg>';
+  const d = h("div"); d.innerHTML = svg; return d;
+}
+function renderSuivi(){
+  const root = $("#suiviRoot"); if (!root) return; root.textContent = "";
+  const k = dateKey(new Date()), t1 = state.type === "1";
+  const p = dayTotal(), kc = dayKcal(), e = state.eaa[k] || 0, w = state.water[k] || 0;
+  root.append(h("h2", {text:"Suivi du jour, " + new Date().toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"})}));
+  if (state.sick) root.append(h("div", {class:"banner", role:"alert"},
+    h("span", {text:"Mode maladie activé : suivez le plan d'urgence écrit par votre équipe (onglet Urgence et rapports)."}),
+    h("button", {class:"btn ghost small", type:"button", onclick:() => { state.sick = false; save(); renderSuivi(); }, text:"Désactiver"})));
+  root.append(h("div", {class:"grid", style:"grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"},
+    gauge("Protéines naturelles", p, t1 ? state.allowance : 0, "g", t1 ? "Reste " + fmt(Math.max(0, state.allowance - p)) + " g" : "Pas de plafond en mode type II"),
+    gauge("Calories", kc, state.kcalMin, "kcal", state.kcalMin > 0 ? (kc >= state.kcalMin ? "Objectif atteint" : "Reste " + fmt(state.kcalMin - kc, 0) + " kcal à atteindre") : "Définissez un objectif ci-dessous. Valeurs indicatives."),
+    gauge("Acides aminés de substitution", e, state.eaaTarget, "g", state.eaaTarget > 0 ? (e >= state.eaaTarget ? "Objectif atteint" : "Reste " + fmt(state.eaaTarget - e) + " g") : "Définissez un objectif ci-dessous."),
+    gauge("Eau", w, state.waterMin, "ml", w >= state.waterMin ? "Objectif atteint" : "Reste " + fmt(state.waterMin - w, 0) + " ml")));
+
+  const card = h("div", {class:"card"});
+  card.append(h("h3", {text:"Saisir la journée"}),
+    h("div", {class:"row", style:"margin-top:10px"},
+      numField("eaaIn", "Acides aminés de substitution (g)", e, v => { state.eaa[k] = v; save(); renderSuivi(); }),
+      h("div", {class:"field"}, h("span", {class:"muted", style:"font-size:.92rem", text:"Eau"}),
+        h("div", {class:"row", style:"gap:6px"},
+          h("button", {class:"btn ghost small", type:"button", onclick:() => { state.water[k] = (state.water[k] || 0) + 250; save(); renderSuivi(); }, text:"+250 ml"}),
+          h("button", {class:"btn ghost small", type:"button", onclick:() => { state.water[k] = (state.water[k] || 0) + 500; save(); renderSuivi(); }, text:"+500 ml"}),
+          h("button", {class:"btn ghost small", type:"button", onclick:() => { state.water[k] = 0; save(); renderSuivi(); }, text:"Remettre à zéro"})))));
+
+  card.append(h("h3", {style:"margin-top:16px", text:"Mes objectifs"}),
+    h("div", {class:"row", style:"margin-top:8px"},
+      numField("kcalIn", "Calories minimum (kcal/jour)", state.kcalMin, v => { state.kcalMin = v; save(); renderSuivi(); }),
+      numField("waterIn", "Eau (ml/jour)", state.waterMin, v => { state.waterMin = v; save(); renderSuivi(); }),
+      numField("eaaT", "Acides aminés de substitution (g/jour)", state.eaaTarget, v => { state.eaaTarget = v; save(); renderSuivi(); })),
+    h("p", {class:"muted", style:"font-size:.88rem;margin-top:6px", text:"Objectifs à fixer avec votre équipe."}));
+
+  const L = logOf(k);
+  card.append(h("h3", {style:"margin-top:16px", text:"Carnet de symptômes du jour"}),
+    h("div", {class:"pills", style:"margin-top:8px"}, SYMPT.map(s => h("button", {type:"button", "aria-pressed":String(L.sym.indexOf(s) >= 0), text:s,
+      onclick:() => { const i = L.sym.indexOf(s); if (i >= 0) L.sym.splice(i, 1); else L.sym.push(s); save(); renderSuivi(); }}))),
+    h("div", {class:"row", style:"margin-top:12px"},
+      numField("tempIn", "Température (°C)", L.temp, v => { L.temp = v || ""; save(); }),
+      h("div", {class:"field"}, h("span", {class:"muted", style:"font-size:.92rem", text:"Vomissements"}),
+        h("div", {class:"row", style:"gap:6px;align-items:center"},
+          h("button", {class:"btn ghost small", type:"button", onclick:() => { L.vom = Math.max(0, L.vom - 1); save(); renderSuivi(); }, text:"−"}),
+          h("strong", {text:String(L.vom)}),
+          h("button", {class:"btn ghost small", type:"button", onclick:() => { L.vom += 1; save(); renderSuivi(); }, text:"+"})))),
+    areaField("noteIn", "Remarque du jour", L.note, v => { L.note = v; save(); }),
+    h("div", {class:"links"}, h("button", {class:state.sick ? "btn danger small" : "btn ghost small", type:"button",
+      onclick:() => { state.sick = !state.sick; save(); renderSuivi(); },
+      text:state.sick ? "Désactiver le mode maladie" : "Activer le mode maladie"})));
+
+  const rows = [], now = new Date();
+  for (let i = 0; i < 14; i++){
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const kk = dateKey(d), ex = expectedDoses(d);
+    if (!ex.length) continue;
+    const done = ex.filter(x => state.taken[kk] && state.taken[kk][x]).length;
+    rows.push(h("div", {class:"menuitem"}, h("span", {text:d.toLocaleDateString("fr-FR", {weekday:"short", day:"numeric", month:"short"})}),
+      h("span", {text:done + " / " + ex.length + " prises · " + Math.round(100 * done / ex.length) + " %"})));
+  }
+  card.append(h("h3", {style:"margin-top:16px", text:"Observance, 14 derniers jours"}), rows.length ? rows : h("p", {class:"muted", style:"margin-top:6px", text:"Pas encore de prise prévue ou enregistrée."}));
+
+  card.append(h("h3", {style:"margin-top:16px", text:"Analyses sanguines"}),
+    h("p", {class:"muted", style:"font-size:.88rem;margin-top:4px", text:"Saisissez les valeurs telles qu'elles figurent sur votre compte rendu, avec l'unité de votre laboratoire."}),
+    h("div", {class:"row", style:"margin-top:8px"},
+      h("div", {class:"field"}, h("label", {for:"labDate", text:"Date"}), h("input", {type:"date", id:"labDate", value:k})),
+      LABS.map(([id, lab]) => h("div", {class:"field"}, h("label", {for:"lab_" + id, text:lab}), h("input", {type:"text", id:"lab_" + id, inputmode:"decimal", style:"width:96px"}))),
+      h("button", {class:"btn small", type:"button", onclick:() => {
+        const rec = {date:$("#labDate").value || k}; let any = false;
+        LABS.forEach(([id]) => { const raw = $("#lab_" + id).value.trim().replace(",", "."); if (raw !== "" && !isNaN(parseFloat(raw))){ rec[id] = parseFloat(raw); any = true; } });
+        if (!any){ toast("Saisissez au moins une valeur."); return; }
+        state.labs.push(rec); state.labs.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); save(); renderSuivi(); toast("Analyse enregistrée.");
+      }, text:"Ajouter l'analyse"})));
+  if (state.labs.length){
+    card.append(h("div", {class:"row", style:"margin-top:12px"}, h("div", {class:"field"}, h("label", {for:"labMarker", text:"Courbe affichée"}),
+      h("select", {id:"labMarker", onchange:e => { labMarker = e.target.value; renderSuivi(); }}, LABS.map(([id, lab]) => h("option", {value:id, text:lab, selected:id === labMarker}))))));
+    const pts = state.labs.filter(x => x[labMarker] != null);
+    card.append(pts.length > 1 ? labsSvg(pts, labMarker) : h("p", {class:"muted", style:"margin-top:8px", text:"Il faut au moins deux valeurs pour tracer une courbe."}));
+    card.append(h("div", {class:"grid", style:"margin-top:10px"}, state.labs.map((rec, i) => h("div", {class:"menuitem"},
+      h("span", {text:rec.date.split("-").reverse().join("/") + " · " + LABS.filter(([id]) => rec[id] != null).map(([id, lab]) => lab + " " + fmt(rec[id])).join(" · ")}),
+      h("button", {class:"xbtn", type:"button", "aria-label":"Supprimer cette analyse", onclick:() => { state.labs.splice(i, 1); save(); renderSuivi(); }, text:"×"})))));
+  }
+  root.append(card);
+  root.append(h("p", {class:"muted", style:"font-size:.9rem", text:"Ce suivi aide à voir les tendances. Il ne remplace pas un avis médical : en cas de symptôme inquiétant, appelez votre centre de référence ou le 15 / 112."}));
+}
+
+/* ================= URGENCE, RAPPORTS, OUTILS ================= */
+async function offerPdf(doc, name){
+  if (!doc){ toast("Le module PDF n'a pas pu se charger (connexion ?). Réessayez."); return; }
+  const r = await saveFile(name, doc.output("blob"));
+  toast(r === "declined" ? "Téléchargement annulé." : r === "ok" ? "PDF prêt." : "Téléchargement impossible ici. Ouvrez la page dans un navigateur.");
+}
+function renderUrgence(){
+  const root = $("#urgRoot"); if (!root) return; root.textContent = "";
+  const E = state.emergency;
+  root.append(h("div", {class:"card"}, h("h2", {text:"Carte d'urgence et plan"}),
+    h("p", {class:"muted", style:"margin:6px 0 4px", text:"Ces informations sont les vôtres : rédigez-les avec votre équipe. Elles figurent sur la carte imprimable. L'application ne calcule ni doses ni perfusions : suivez le protocole écrit par votre centre."}),
+    areaField("urgId", "Identité et type métabolique", E.identity, v => { E.identity = v; save(); }),
+    areaField("urgCon", "Médecin, centre de référence, astreinte, pharmacie (numéros)", E.contacts, v => { E.contacts = v; save(); }),
+    areaField("urgPlan", "Plan d'urgence écrit par votre équipe", E.plan, v => { E.plan = v; save(); })));
+  const rs = h("select", {id:"repN"}, [7, 15, 30].map(n => h("option", {value:String(n), text:n + " derniers jours"})));
+  root.append(h("div", {class:"card"}, h("h3", {text:"Imprimer ou partager"}),
+    h("div", {class:"row", style:"margin-top:10px"},
+      h("button", {class:"btn", type:"button", onclick:() => offerPdf(buildEmergencyPdf(), "carte-urgence.pdf"), text:"Carte d'urgence (PDF)"}),
+      h("div", {class:"field"}, h("label", {for:"repN", text:"Rapport pour le médecin"}), rs),
+      h("button", {class:"btn ghost", type:"button", onclick:() => offerPdf(buildReportPdf(+$("#repN").value), "rapport-medecin.pdf"), text:"Télécharger le rapport"}))));
+
+  const opt = () => FOODS.map(f => h("option", {value:f[0], text:f[1]}));
+  const sa = h("select", {id:"eqA", "aria-label":"Aliment A"}, opt());
+  const sb = h("select", {id:"eqB", "aria-label":"Aliment B"}, opt());
+  const gb = h("input", {type:"number", id:"eqG", min:"0", step:"5", value:"100", "aria-label":"Quantité de l'aliment B en grammes", inputmode:"decimal"});
+  const out = h("p", {id:"eqOut", style:"margin-top:10px;font-weight:600"});
+  const calc = () => {
+    const a = FOOD[sa.value], b = FOOD[sb.value], g = parseFloat(String(gb.value).replace(",", ".")) || 0;
+    if (!a || !b) return;
+    if (!a.p100){ out.textContent = "« " + a.name + " » ne contient pas de protéines : aucun équivalent."; return; }
+    if (!b.p100){ out.textContent = "« " + b.name + " » ne contient pas de protéines."; return; }
+    out.textContent = fmt(g, 0) + " g de « " + b.name + " » apportent " + fmt(g * b.p100 / 100) + " g de protéines, soit " + fmt(g * b.p100 / a.p100, 0) + " g de « " + a.name + " » pour le même apport.";
+  };
+  [sa, sb, gb].forEach(el => el.addEventListener("change", calc));
+  root.append(h("div", {class:"card"}, h("h3", {text:"Calculateur d'équivalences"}),
+    h("p", {class:"muted", style:"margin:6px 0 10px", text:"Combien de grammes d'un aliment A apportent autant de protéines qu'une quantité de l'aliment B ?"}),
+    h("div", {class:"row"},
+      h("div", {class:"field", style:"flex:1 1 200px"}, h("label", {for:"eqB", text:"Aliment B (celui que vous mangez)"}), sb),
+      h("div", {class:"field", style:"width:110px"}, h("label", {for:"eqG", text:"Quantité B (g)"}), gb),
+      h("div", {class:"field", style:"flex:1 1 200px"}, h("label", {for:"eqA", text:"Aliment A (à comparer)"}), sa)),
+    out));
+  calc();
+}
+function buildEmergencyPdf(){
+  const J = window.jspdf && window.jspdf.jsPDF; if (!J) return null;
+  const doc = new J({unit:"mm", format:"a4"}); const W = 210, M = 14; let y = 20;
+  const E = state.emergency;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(179, 38, 30);
+  doc.text("CARTE D'URGENCE : CITRULLINÉMIE", M, y); y += 9;
+  const block = (title, text) => {
+    if (y > 262){ doc.addPage(); y = 20; }
+    doc.setTextColor(20); doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(title, M, y); y += 5.5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    doc.splitTextToSize(text || "Non renseigné", W - 2 * M).forEach(l => { if (y > 280){ doc.addPage(); y = 20; } doc.text(l, M, y); y += 5; });
+    y += 4;
+  };
+  block("Identité et type métabolique", E.identity);
+  block("Contacts : médecin, centre de référence, astreinte, pharmacie (SAMU 15, urgences 112)", E.contacts);
+  block("Plan d'urgence écrit par l'équipe", E.plan);
+  block("Traitements en cours", state.meds.length ? state.meds.map(m => m.name + (m.dose ? " (" + m.dose + ")" : "") + " : " + m.times.join(", ")).join(" · ") : "Aucun traitement enregistré");
+  block("Signes d'alerte", "Vomissements répétés, refus de manger, somnolence ou irritabilité inhabituelles, confusion, troubles de l'équilibre ou de l'élocution, fièvre, convulsions : appeler le centre de référence, le 15 (SAMU) ou le 112 sans attendre.");
+  block("À dire aux soignants", "Maladie du cycle de l'urée (citrullinémie) : risque d'hyperammoniémie. Contacter le centre métabolique référent dès la prise en charge.");
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110);
+  doc.text("Généré par Suivi Citrullinémie le " + new Date().toLocaleDateString("fr-FR") + ". À compléter et valider avec l'équipe médicale.", M, 288, {maxWidth: W - 2 * M});
+  return doc;
+}
+function buildReportPdf(n){
+  const J = window.jspdf && window.jspdf.jsPDF; if (!J) return null;
+  const doc = new J({unit:"mm", format:"a4"}); const W = 210, H = 297, M = 12;
+  const now = new Date(), cols = [18, 18, 15, 20, 16, 14, 18, 47, 20];
+  const heads = ["Date", "Protéines (g)", "kcal", "AA subst. (g)", "Eau (ml)", "Temp. (°C)", "Vomis.", "Symptômes", "Observance"];
+  const rows = [];
+  for (let i = n - 1; i >= 0; i--){
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i), kk = dateKey(d);
+    const hs = state.history[kk] || {}, L = state.log[kk] || {}, ex = expectedDoses(d);
+    const done = ex.filter(x => state.taken[kk] && state.taken[kk][x]).length;
+    rows.push([d.toLocaleDateString("fr-FR", {day:"2-digit", month:"2-digit", year:"2-digit"}),
+      hs.p != null ? fmt(hs.p) : "-", hs.k ? fmt(hs.k, 0) : "-", hs.e ? fmt(hs.e, 0) : "-", hs.w ? fmt(hs.w, 0) : "-",
+      L.temp || "-", L.vom ? String(L.vom) : "-", (L.sym || []).join(", ") || "-",
+      ex.length ? Math.round(100 * done / ex.length) + " %" : "-"]);
+  }
+  let y = M + 14;
+  const header = () => {
+    doc.setFillColor(226, 240, 238); doc.rect(M, y, 186, 7, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(20);
+    let x = M; heads.forEach((t, i) => { doc.text(t, x + 1.2, y + 4.6); x += cols[i]; });
+    y += 7; doc.setFont("helvetica", "normal");
+  };
+  doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(23, 107, 102);
+  doc.text("Rapport de suivi, " + n + " derniers jours", M, M + 4);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(70);
+  doc.text((state.patient ? "Patient : " + state.patient + " · " : "") + "Type " + state.type + " · Quota " + fmt(state.allowance) + " g/j · Généré le " + now.toLocaleDateString("fr-FR"), M, M + 9);
+  header();
+  rows.forEach(r => {
+    if (y > H - 18){ doc.addPage(); y = M; header(); }
+    const lines = doc.splitTextToSize(String(r[7]), cols[7] - 2).slice(0, 2);
+    const rh = Math.max(6, lines.length * 3.2 + 2.5);
+    doc.setDrawColor(190); doc.rect(M, y, 186, rh);
+    doc.setTextColor(20); let x = M;
+    r.forEach((c, i) => {
+      if (i === 7) lines.forEach((l, j) => doc.text(l, x + 1.2, y + 3.5 + j * 3.2));
+      else doc.text(String(c), x + 1.2, y + 4.2);
+      x += cols[i];
+    });
+    y += rh;
+  });
+  doc.setFontSize(7); doc.setTextColor(110);
+  doc.text("Données saisies par le patient ou son entourage. Protéines et calories des aliments sont indicatives. Ce document ne remplace pas un bilan médical.", M, H - 8, {maxWidth: 186});
+  return doc;
+}
+
+/* ================= sauvegarde et divers ================= */
+$("#bkCopy").addEventListener("click", async () => {
+  const ok = await copyText(JSON.stringify(state));
+  $("#bkMsg").textContent = ok ? "Sauvegarde copiée. Collez-la dans une note ou un message à vous-même." : "Copie refusée par le navigateur.";
+});
+$("#bkRestore").addEventListener("click", () => {
+  const t = $("#bkText").value.trim();
+  if (!t){ $("#bkMsg").textContent = "Collez d'abord le texte de la sauvegarde."; return; }
+  try{
+    const o = JSON.parse(t);
+    if (!o || typeof o !== "object" || !Array.isArray(o.meds)) throw new Error("format");
+    state = normalize(o); save(); renderAll(); $("#bkText").value = "";
+    $("#bkMsg").textContent = "Sauvegarde restaurée : " + state.meds.length + " traitement(s).";
+  }catch(e){ $("#bkMsg").textContent = "Ce texte n'est pas une sauvegarde valide."; }
+});
+$("#resetAll").addEventListener("click", () => {
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  state = normalize(null); suggestion = null; menuSel = 0; resetForm();
+  renderAll();
+  $("#resetMsg").textContent = "Données effacées.";
+});
+function renderAll(){
+  checkRollover(); save();
+  renderType(); rebuildFoodList(); renderTimeInputs(); renderDayBoxes(); renderMeds(); renderToday(); renderProtein(); renderMenus(); renderSuivi(); renderUrgence();
+  $("#alarmMin").value = String(state.alarmMin);
+  $("#pdfPatient").value = state.patient || "";
+  $("#patName").textContent = state.patient || "";
+}
+$("#medStart").value = dateKey(new Date());
+{ const n = new Date(); $("#pdfMonth").value = n.getFullYear() + "-" + pad(n.getMonth() + 1); }
+renderAll();
+showTab(location.hash.slice(1));
+setInterval(() => { checkRollover(); renderToday(); }, 30000);
+
+})();
+</script>
+</body>
+</html>
